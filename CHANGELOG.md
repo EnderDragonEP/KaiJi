@@ -1,12 +1,13 @@
 # Changelog
 
-All notable changes to Kaiji are listed here, newest first. Both apps, Kaiji for Windows and Kaiji for Android, share one version number.
+All notable changes to Kaiji are listed here, newest first. Kaiji for Android joined in 1.1.0; since then, it and Kaiji for Windows share one version number.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [1.1.0] - 2026-10-31
 
 ### Added
 
+- **Kaiji for Android**, for Android 7.0 and later. It has the same Today, Calendar, Statistics, Repeating and Settings pages as the PC, the same money logic, and the same database file, so a backup made on either one opens on the other. Long-press an entry (or tap **⋯**) for what the PC has on right-click, and swipe the calendar sideways for another month. Colors follow your wallpaper on Android 12 and later. It asks for the Internet permission, used only to sync and to check for updates. Not on the phone yet: the entries table in Statistics, and the PC's automatic daily backups.
 - **Sync between your PC and phone.** **Settings → Sync with PostgreSQL** connects Kaiji to a PostgreSQL server on your network, and the two apps share their changes through it: when Kaiji starts, a couple of seconds after each change, every minute while it's open, and as you close or leave it. Each device keeps its own data and keeps working when the server can't be reached; changes made meanwhile wait and go up later. When the same entry is changed on two devices before they sync, the last change to reach the server wins.
 - **A choice on the first connect.** The first device to connect puts its data on the server. A device with no entries of its own takes the server's data; one that has entries asks which to keep, the server's or its own, instead of merging them into doubles. Taking the server's data keeps a copy of your own first: in the backups folder on the PC, and as **Undo** on the phone.
 - **Sync now.** On the PC, a **Sync now** button at the bottom of the navigation pane (or F5) syncs right away; on the phone, pull any page down. Both appear only while sync is on.
@@ -18,9 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - **Restoring a backup while syncing replaces the server's data too**, so the backup becomes everyone's data. The restore question says so when sync is on.
-- **Kaiji for Android needs the Internet permission**, used only to sync and to check for updates.
 - **The exe is much smaller** (about 135 MB): the build no longer picks up packages Kaiji never uses, such as SciPy and an installed PyTorch.
-- **`build.ps1` replaces `build.bat`**, with the same commands: `.\build.ps1`, `.\build.ps1 android` and `.\build.ps1 all`.
+- **`build.ps1` replaces `build.bat`.** `.\build.ps1` builds the exe as before; `.\build.ps1 android` builds the APK, and `.\build.ps1 all` both.
 - The repository is split into `Kaiji.Windows` and `Kaiji.Mobile`, and the README is rewritten, with screenshots.
 
 ### Removed
@@ -29,7 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [1.0.0] - 2026-10-12
 
-The first version, for Windows 10 and 11 and for Android 7.0 and later.
+The first version, for Windows 10 and 11.
 
 ### Added
 
@@ -39,8 +39,8 @@ The first version, for Windows 10 and 11 and for Android 7.0 and later.
 - **Repeating entries:** daily, weekly, monthly or yearly, every N of those, ending never, on a date or after a number of times. Any date can be edited on its own, changed from then on, skipped or made the last one, with undo.
 - **Your plan:** a starting balance, a savings goal, a minimum balance, and whether left to spend comes from this month's income or everything you have.
 - **Amounts that do the math:** `120+35`, `3*45`, `1.5k`, `3萬`.
-- **Backup and restore**, with the same database file on both apps, so a backup made on either opens on the other. The PC also keeps a copy for each of the last 10 days it was used.
-- Categories to add, rename, reorder and delete; a currency of your choice; light and dark mode; your Windows accent color on the PC and your wallpaper's colors on Android 12 and later.
+- **Backup and restore**, plus a copy Kaiji keeps for each of the last 10 days it was used.
+- Categories to add, rename, reorder and delete; a currency of your choice; light and dark mode; and your Windows accent color.
 
 [1.1.0]: https://github.com/EnderDragonEP/KaiJi/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/EnderDragonEP/KaiJi/releases/tag/v1.0.0
