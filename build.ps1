@@ -24,6 +24,8 @@ function Build-Exe([string[]]$extra) {
         @($unused | ForEach-Object { '--exclude-module', $_ }) `
         @extra Kaiji.Windows\Kaiji.pyw
     if ($LASTEXITCODE) { throw "PyInstaller failed" }
+    # the licenses go with the exe
+    Copy-Item LICENSE, THIRD_PARTY_NOTICES.md dist\Kaiji -Force
 }
 
 function Build-Apk([string[]]$extra) {
