@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
 from qfluentwidgets import (
     BodyLabel, CalendarPicker, ColorDialog, ComboBox, EditableComboBox, ExpandGroupSettingCard,
-    ExpandLayout, FluentIcon as FIF, HyperlinkLabel, IconWidget, InfoBar, InfoBarPosition,
+    FluentIcon as FIF, HyperlinkLabel, IconWidget, InfoBar, InfoBarPosition,
     PushButton, SettingCard, SettingCardGroup, SwitchButton, ToolTipFilter, TransparentToolButton,
     setCustomStyleSheet, themeColor,
 )
@@ -18,7 +18,7 @@ from .config import APP_DIR, APP_TITLE, APP_VERSION, BACKUP_DIR, LICENSES_URL, R
 from .dialogs import (
     DECIMALS, CategoryDialog, DeleteCategoryDialog, FirstSyncDialog, SyncDialog, confirm,
 )
-from .fluent import AmountEdit, Page, category_icon
+from .fluent import AmountEdit, ExpandLayout, Page, category_icon
 from .icons import make_icon
 from .ledger import DAY, describe_rule
 from .store import Plan

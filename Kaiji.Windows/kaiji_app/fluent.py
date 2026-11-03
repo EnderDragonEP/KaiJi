@@ -6,6 +6,7 @@ import winreg
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QVBoxLayout, QWidget
+import qfluentwidgets
 from qfluentwidgets import (
     CaptionLabel, FluentIcon as FIF, HeaderCardWidget, InfoBadge, LineEdit, ScrollArea,
     SimpleCardWidget, SubtitleLabel, SystemThemeListener, Theme, ThemeColor, TitleLabel,
@@ -224,6 +225,15 @@ class Page(ScrollArea):
 
     def activate(self):
         """Called when the page is navigated to."""
+
+
+class ExpandLayout(qfluentwidgets.ExpandLayout):
+    """The library's ExpandLayout (setting groups that grow as their cards expand), with its
+    bottom margin: the library leaves that out of the height it asks for, so the last card sat on
+    the window's edge when scrolled to the bottom."""
+
+    def heightForWidth(self, width):
+        return super().heightForWidth(width) + self.contentsMargins().bottom()
 
 
 class AmountEdit(LineEdit):
