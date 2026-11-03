@@ -8,17 +8,36 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../dates.dart';
 import '../models.dart';
 import '../money.dart' as money;
+import '../updates.dart';
 import 'actions.dart';
 import 'look.dart';
 import 'sync_page.dart';
 import 'widgets.dart';
 
 const _bases = {'income': "This month's income", 'balance': 'Everything I have'};
+
+/// Ask GitHub for the latest release. Asked (Settings → Check for updates), every outcome is
+/// told; when Kaiji starts, only a newer version. [ask] is what asks GitHub (the tests answer
+/// for it).
+Future<void> checkForUpdates({bool asked = false, Future<Release?> Function() ask = latestRelease}) async {
+  try {
+    final release = await ask();
+    if (release != null && isNewer(release.version)) {
+      showAction('Kaiji ${release.version} is out (current: $appVersion)', 'Download',
+          () => launchUrl(release.page, mode: LaunchMode.externalApplication));
+    } else if (asked) {
+      showMessage('Kaiji is up to date: $appVersion is the latest');
+    }
+  } catch (_) {
+    if (asked) showMessage("Couldn't check for updates: GitHub can't be reached right now");
+  }
+}
 
 Future<void> openWelcome(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WelcomePage()));
@@ -227,12 +246,39 @@ class SettingsPage extends StatelessWidget {
         ListTile(
           leading: Image.asset('assets/kaiji.png', width: 24, height: 24),
           title: const Text('Kaiji 花錢'),
-          subtitle: const Text('Version 1.0 · A monthly spending tracker with a calendar that looks ahead'),
+          subtitle: const Text('Version $appVersion · A monthly spending tracker with a calendar that looks ahead'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.system_update_outlined),
+          title: const Text('Check for updates'),
+          onTap: () => checkForUpdates(asked: true),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.update),
+          title: const Text('Check for updates when Kaiji starts'),
+          subtitle: const Text("Kaiji asks GitHub for the latest release, and only says something when there's a "
+              'newer one'),
+          value: state.checkUpdates,
+          onChanged: state.setCheckUpdates,
         ),
         ListTile(
           leading: const Icon(Icons.replay),
           title: const Text('Run setup again'),
           onTap: () => openWelcome(context),
+        ),
+        ListTile(
+          leading: const Icon(Icons.code),
+          title: const Text('View source'),
+          subtitle: const Text("Kaiji's code on GitHub"),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => launchUrl(sourcePage, mode: LaunchMode.externalApplication),
+        ),
+        ListTile(
+          leading: const Icon(Icons.gavel_outlined),
+          title: const Text('Licenses'),
+          subtitle: const Text("Kaiji's license (GPL-3.0) and the open-source parts it's built on"),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => launchUrl(licensesPage, mode: LaunchMode.externalApplication),
         ),
         const SizedBox(height: 32),
       ]),

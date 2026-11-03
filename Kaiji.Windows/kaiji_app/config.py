@@ -8,7 +8,11 @@ import os
 
 APP_NAME = "Kaiji"
 APP_TITLE = "Kaiji 花錢"
-APP_VERSION = "1.0"
+APP_VERSION = "1.1.0"
+REPO = "EnderDragonEP/KaiJi"          # on GitHub: where updates.py looks for new versions
+REPO_URL = f"https://github.com/{REPO}"
+# GPL-3.0 for the app, plus the bundled components and their licenses
+LICENSES_URL = f"{REPO_URL}/blob/main/THIRD_PARTY_NOTICES.md"
 APP_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), APP_NAME)
 CONFIG_PATH = os.path.join(APP_DIR, "config.json")
 DB_PATH = os.path.join(APP_DIR, "kaiji.db")
@@ -22,6 +26,7 @@ class Settings:
     theme: str = "system"             # "system", "light" or "dark"
     accent_color: str = ""            # "#rrggbb", or "" for the Windows accent color
     welcomed: bool = False            # the first-run setup was shown
+    check_updates: bool = True        # ask GitHub for a newer version when Kaiji starts
     sync: bool = False                # sync through PostgreSQL (sync.py)
     sync_host: str = ""
     sync_port: int = 5432

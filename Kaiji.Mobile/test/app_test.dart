@@ -7,6 +7,7 @@ import 'package:kaiji/src/dates.dart';
 import 'package:kaiji/src/store.dart';
 import 'package:kaiji/src/ui/home.dart';
 import 'package:kaiji/src/ui/settings_page.dart';
+import 'package:kaiji/src/updates.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -160,6 +161,55 @@ void main() {
     expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
     expect(state.syncer.enabled, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an update check says what it found', (tester) async {
+    await start(tester);
+    Future<void> check(Future<Release?> Function() ask, {bool asked = true}) async {
+      ScaffoldMessenger.of(tester.element(find.byType(HomeShell))).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      await checkForUpdates(asked: asked, ask: ask);
+      await tester.pumpAndSettle();
+    }
+
+    await check(() async => Release('9.0.0', releasesPage), asked: false);
+    expect(find.text('Kaiji 9.0.0 is out (current: $appVersion)'), findsOneWidget);
+    expect(find.text('Download'), findsOneWidget);
+    await check(() async => null);
+    expect(find.textContaining('up to date'), findsOneWidget);
+    await check(() async => throw const SocketException('offline'));
+    expect(find.textContaining("Couldn't check"), findsOneWidget);
+    await check(() async => null, asked: false); // at start-up, nothing to say
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('About links to the source and the licenses', (tester) async {
+    await start(tester);
+    await tester.tap(nav('Settings'));
+    await tester.pumpAndSettle();
+    final licenses = find.widgetWithText(ListTile, 'Licenses');
+    await tester.scrollUntilVisible(licenses, 300,
+        scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'View source'), findsOneWidget);
+    expect(licenses, findsOneWidget);
+    expect(sourcePage.toString(), 'https://github.com/EnderDragonEP/KaiJi');
+    expect(licensesPage.path, endsWith('/THIRD_PARTY_NOTICES.md'));
+  });
+
+  testWidgets('checking for updates at start-up can be turned off in Settings', (tester) async {
+    final state = await start(tester);
+    expect(state.checkUpdates, isTrue); // on unless turned off
+    await tester.tap(nav('Settings'));
+    await tester.pumpAndSettle();
+    final toggle = find.widgetWithText(SwitchListTile, 'Check for updates when Kaiji starts');
+    await tester.scrollUntilVisible(toggle, 300,
+        scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(state.checkUpdates, isFalse);
+    expect(state.prefs.getBool('check_updates'), isFalse);
   });
 
   testWidgets('the pages can be pulled down to sync only while sync is on', (tester) async {

@@ -1,15 +1,17 @@
 """The app window: a QFluentWidgets FluentWindow (frameless, Mica, navigation pane), and the
 entry actions every page shares - add, edit, skip and delete, with undo."""
 import datetime as dt
+import threading
 
-from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence, QShortcut
 from qfluentwidgets import (
-    Action, FluentIcon as FIF, FluentWindow, InfoBar, InfoBarPosition, NavigationItemPosition,
-    PushButton, RoundMenu,
+    Action, FluentIcon as FIF, FluentWindow, InfoBar, InfoBarIcon, InfoBarPosition,
+    NavigationItemPosition, PushButton, RoundMenu,
 )
 
-from . import money
-from .config import APP_TITLE
+from . import money, updates
+from .config import APP_TITLE, APP_VERSION
 from .dialogs import EntryDialog, WelcomeDialog, confirm
 from .icons import make_icon
 from .ledger import date_number, fmt_date
@@ -29,6 +31,8 @@ def entry_values(source, day=None):
 
 
 class MainWindow(FluentWindow):
+    _update_found = Signal(object, bool)     # from the update check's thread: (result, asked)
+
     def __init__(self, app):
         super().__init__()
         self.app = app
@@ -56,6 +60,7 @@ class MainWindow(FluentWindow):
         QShortcut(QKeySequence.Refresh, self, activated=self.sync_now)          # F5
         app.syncer.changed.connect(self._sync_changed)
         self._sync_changed()
+        self._update_found.connect(self._show_update)
 
         self.resize(1320, 880)
         self.setMinimumSize(1100, 700)
@@ -72,6 +77,30 @@ class MainWindow(FluentWindow):
         self.sync_item.setVisible(syncer.state != "off")
         self.sync_item.setEnabled(not syncer.busy)
         self.sync_item.setToolTip(syncer.describe())
+
+    # ---- updates
+    def check_updates(self, asked=False):
+        """Ask GitHub for the latest release in the background. Asked (Settings → Check for
+        updates), every outcome is told; at start-up, only a newer version."""
+        def work():
+            try:
+                result = updates.latest()
+            except Exception as e:           # offline, GitHub down, an odd answer
+                result = e
+            self._update_found.emit(result, asked)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_update(self, result, asked):
+        if isinstance(result, Exception):
+            if asked:
+                self.tell("warning", "Couldn't check for updates",
+                          "GitHub can't be reached right now. Try again later.")
+        elif result and updates.newer(result[0]):
+            version, page = result
+            self.notice("info", f"Kaiji {version} is out", f"Current: {APP_VERSION}", -1,
+                        "Download", lambda: QDesktopServices.openUrl(QUrl(page)))
+        elif asked:
+            self.tell("success", "Kaiji is up to date", f"Version {APP_VERSION} is the latest.")
 
     def show_page(self, key):
         page = self.pages[key]
@@ -92,12 +121,19 @@ class MainWindow(FluentWindow):
         self.current_page().activate()
 
     def tell(self, kind, title, content="", undo=None):
-        bar = getattr(InfoBar, kind)(title, content, duration=6000 if undo else 4000,
-                                     position=InfoBarPosition.TOP_RIGHT, parent=self)
-        if undo:
-            button = PushButton("Undo")
-            button.clicked.connect(lambda: (undo(), bar.close()))
+        return self.notice(kind, title, content, 6000 if undo else 4000, "Undo", undo)
+
+    def notice(self, kind, title, content, duration, label=None, action=None):
+        """An info bar at the top right, with a button if there's an action. The button goes in
+        before the bar shows: the bar takes its place on screen when it shows, at its size then."""
+        icon = InfoBarIcon.INFORMATION if kind == "info" else getattr(InfoBarIcon, kind.upper())
+        bar = InfoBar(icon, title, content, duration=duration,
+                      position=InfoBarPosition.TOP_RIGHT, parent=self)
+        if action:
+            button = PushButton(label)
+            button.clicked.connect(lambda: (action(), bar.close()))
             bar.addWidget(button)
+        bar.show()
         return bar
 
     def default_day(self):

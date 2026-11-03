@@ -273,6 +273,8 @@ def main():
         app.syncer.start()
     qapp.aboutToQuit.connect(app.syncer.flush)
     app.window.show()
+    if settings.check_updates:
+        QTimer.singleShot(3000, app.window.check_updates)  # a newer version? (says only if so)
     if not settings.welcomed:
         QTimer.singleShot(500, app.window.welcome)
     return qapp.exec()

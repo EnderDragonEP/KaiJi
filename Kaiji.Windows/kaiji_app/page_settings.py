@@ -3,17 +3,18 @@ import csv
 import datetime as dt
 import os
 
-from PySide6.QtCore import QDate, Qt, QTimer
+from PySide6.QtCore import QDate, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
 from qfluentwidgets import (
     BodyLabel, CalendarPicker, ColorDialog, ComboBox, EditableComboBox, ExpandGroupSettingCard,
-    ExpandLayout, FluentIcon as FIF, IconWidget, InfoBar, InfoBarPosition, PushButton, SettingCard,
-    SettingCardGroup, ToolTipFilter, TransparentToolButton, themeColor,
+    ExpandLayout, FluentIcon as FIF, HyperlinkLabel, IconWidget, InfoBar, InfoBarPosition,
+    PushButton, SettingCard, SettingCardGroup, SwitchButton, ToolTipFilter, TransparentToolButton,
+    setCustomStyleSheet, themeColor,
 )
 
 from . import credentials, money, sync
-from .config import APP_DIR, APP_TITLE, APP_VERSION, BACKUP_DIR
+from .config import APP_DIR, APP_TITLE, APP_VERSION, BACKUP_DIR, LICENSES_URL, REPO_URL
 from .dialogs import (
     DECIMALS, CategoryDialog, DeleteCategoryDialog, FirstSyncDialog, SyncDialog, confirm,
 )
@@ -53,6 +54,28 @@ def card(icon, title, content, *controls):
         c.hBoxLayout.addWidget(control, 0, Qt.AlignRight)
         c.hBoxLayout.addSpacing(8)
     c.hBoxLayout.addSpacing(8)
+    return c
+
+
+def links(c, *pairs):
+    """Put (text, url) links after a card's text, on the same line and at the same size."""
+    row = QHBoxLayout()
+    row.setSpacing(6)
+    index = c.vBoxLayout.indexOf(c.contentLabel)
+    c.vBoxLayout.removeWidget(c.contentLabel)
+    c.contentLabel.setWordWrap(False)
+    row.addWidget(c.contentLabel, 0, Qt.AlignVCenter)
+    size = "HyperlinkLabel { font-size: 11px; }"     # the card's button rule would make them 14 px
+    for i, (text, url) in enumerate(pairs):
+        if i:
+            dot = QLabel("·", c)
+            dot.setObjectName("contentLabel")         # styled like the card's text
+            row.addWidget(dot, 0, Qt.AlignVCenter)
+        link = HyperlinkLabel(QUrl(url), text, c)
+        setCustomStyleSheet(link, size, size)
+        row.addWidget(link, 0, Qt.AlignVCenter)
+    row.addStretch(1)
+    c.vBoxLayout.insertLayout(index, row)
     return c
 
 
@@ -451,8 +474,14 @@ class SettingsPage(Page):
         group = SettingCardGroup("About", self.view)
         welcome = PushButton("Run setup again")
         welcome.clicked.connect(self.window.welcome)
-        group.addSettingCard(card(make_icon(), APP_TITLE,
-                                  f"Version {APP_VERSION} · A monthly spending tracker with a calendar "
-                                  "that looks ahead.",
-                                  welcome))
+        check = PushButton(FIF.UPDATE, "Check for updates")
+        check.clicked.connect(lambda: self.window.check_updates(asked=True))
+        about = card(make_icon(), APP_TITLE, f"Version {APP_VERSION}  ·", welcome, check)
+        group.addSettingCard(links(about, ("View source", REPO_URL), ("Licenses", LICENSES_URL)))
+        self.auto_check = SwitchButton()
+        self.auto_check.setChecked(self.s.check_updates)
+        self.auto_check.checkedChanged.connect(lambda on: self._set(check_updates=on))
+        group.addSettingCard(card(FIF.UPDATE, "Check for updates when Kaiji starts",
+                                  "Kaiji asks GitHub for the latest release, and only says something "
+                                  "when there's a newer one", self.auto_check))
         return group

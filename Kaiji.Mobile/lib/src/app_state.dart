@@ -70,6 +70,7 @@ class KaijiState extends ChangeNotifier {
   int get weekStart => prefs.getInt('week_start') ?? 0; // 0 Monday ... 6 Sunday
   bool get welcomed => prefs.getBool('welcomed') ?? false;
   bool get wallpaperColors => prefs.getBool('wallpaper_colors') ?? true;
+  bool get checkUpdates => prefs.getBool('check_updates') ?? true; // when Kaiji starts
 
   Future<void> setThemeMode(ThemeMode mode) async {
     await prefs.setString('theme', mode.name);
@@ -78,6 +79,11 @@ class KaijiState extends ChangeNotifier {
 
   Future<void> setWallpaperColors(bool on) async {
     await prefs.setBool('wallpaper_colors', on);
+    notifyListeners();
+  }
+
+  Future<void> setCheckUpdates(bool on) async {
+    await prefs.setBool('check_updates', on);
     notifyListeners();
   }
 

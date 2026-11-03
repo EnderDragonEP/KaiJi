@@ -11,6 +11,7 @@ import 'src/app_state.dart';
 import 'src/money.dart' as money;
 import 'src/store.dart';
 import 'src/ui/home.dart';
+import 'src/ui/settings_page.dart';
 import 'src/ui/widgets.dart';
 
 Future<void> main() async {
@@ -22,6 +23,8 @@ Future<void> main() async {
   state.syncer.onReport = showMessage;
   if (state.syncer.enabled) await state.syncer.start();
   runApp(KaijiApp(state: state));
+  // a newer version? (says only if so, once the screen is up)
+  if (state.checkUpdates) Future.delayed(const Duration(seconds: 3), checkForUpdates);
 }
 
 /// The color Android 12 and later take from the wallpaper, or null on older phones.

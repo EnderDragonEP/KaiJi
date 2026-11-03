@@ -236,6 +236,18 @@ void showUndo(String message, Future<void> Function() undo) {
     ));
 }
 
+/// A snack bar with a button that does something (Download, say).
+void showAction(String message, String label, void Function() action) {
+  messengerKey.currentState
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 10),
+      action: SnackBarAction(label: label, onPressed: action),
+    ));
+}
+
 void showMessage(String message) {
   messengerKey.currentState
     ?..hideCurrentSnackBar()
