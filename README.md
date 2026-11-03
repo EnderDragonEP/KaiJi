@@ -7,6 +7,8 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 
 ![Kaiji's Today page: what's left to spend this month, the balance, what's coming up and the balance chart](.asset/screenshot-today.png)
 
+> 💡 **Fun fact:** the name "Kaiji" comes from the Taiwanese Hokkien sound for 'spending money', which is just what the app is about: budgeting, and knowing what you can still spend.
+
 ## Features
 
 - 💰 **Left to spend** – How much you can still spend this month, and about how much a day, after the bills still to come and your savings goal.
@@ -18,7 +20,6 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 - 🔄 **Sync between devices** – Optional, through a PostgreSQL server on your network. Each device keeps working without it.
 - 💾 **Backups** – Back up and restore in Settings. The PC also keeps a copy for each of the last 10 days you used it.
 - 🎨 **Fluent and Material You** – Windows 11's look on the PC (Mica, your accent color), your wallpaper's colors on Android 12 and later, light and dark on both.
-- 🔒 **Yours only** – No account, no ads, no tracking. Kaiji only goes online to sync, and only with your server.
 
 ## Screenshots
 
@@ -196,7 +197,9 @@ A restore replaces everything on that device. The PC keeps a copy of what was th
 
 ## Updating
 
-Your data, backups and settings aren't in the program's files, so an update keeps them. 🔄
+Your data, backups and settings aren't in the program's files, so an update keeps them. 🔄 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version; Settings → About shows the version you have.
+
+**Is there a new version?** Kaiji checks [Releases](https://github.com/EnderDragonEP/KaiJi/releases) each time it starts, and says so only when there's a newer one, with a **Download** button that opens its page. **Settings → About → Check for updates** checks right away, and **Check for updates when Kaiji starts** turns the start-up check off.
 
 - **PC, built exe:** close Kaiji, then replace the `Kaiji` folder's `Kaiji.exe` and `_internal\` with the new build's. Delete the old `_internal\` instead of copying over it, so no files from the old version stay mixed in.
 - **PC, from source:** `git pull`, then run `pip install -r Kaiji.Windows\requirements.txt` again in case something new is needed.
@@ -212,11 +215,12 @@ The APK is signed with the debug key of the PC that built it (`%USERPROFILE%\.an
 
 ## Offline and privacy
 
-Kaiji has no account, no ads and no tracking. It only goes online to sync, and only with the server you set up:
+Kaiji has no account, no ads and no tracking. It goes online for two things only:
 
-- **On the PC**, nothing connects anywhere while sync is off; the PostgreSQL driver isn't even loaded.
-- **On the phone**, the Internet permission is only there for sync.
-- **Backups and CSV exports** go only where you send them.
+- **Sync**, with the server you set up, and only while sync is on. With sync off, the PC doesn't even load the PostgreSQL driver.
+- **Checking for updates**: when Kaiji starts (unless you turn that off in Settings → About), and when you press **Check for updates**, it asks GitHub for the latest release of Kaiji. That request carries Kaiji's version and nothing about you or your data.
+
+Backups and CSV exports go only where you send them.
 
 ## Run from source
 
@@ -309,6 +313,9 @@ Kaiji.Windows/            Kaiji for Windows (Python, PySide6-Fluent-Widgets)
   tools/make_ico.py       the exe icon
 Kaiji.Mobile/             Kaiji for Android (Flutter): the same logic in Dart, file for file
 build.ps1                 builds the exe and the APK
+LICENSE                   GPL-3.0
+THIRD_PARTY_NOTICES.md    the open-source components in the exe and the APK, and their licenses
+CHANGELOG.md              what changed in each version
 .asset/                   the pictures in this README
 ```
 
@@ -334,4 +341,4 @@ Claude Code was used in the development of this software.
 
 ## License
 
-[GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html) © 2026 Ender Yang. Kaiji for Windows is built on PySide6-Fluent-Widgets, which is GPLv3, so Kaiji is GPLv3 as well when you distribute it.
+[GPL-3.0](LICENSE) © 2026 Ender Yang. Kaiji for Windows is built on PySide6-Fluent-Widgets, which is GPLv3, so Kaiji is GPLv3 as well. Dependency information is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), also linked from **Settings → About → Licenses** in both apps.
