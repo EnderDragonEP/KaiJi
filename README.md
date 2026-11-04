@@ -11,15 +11,14 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 
 ## Features
 
-- 💰 **Left to spend** – How much you can still spend this month, and about how much a day, after the bills still to come and your savings goal.
-- 📅 **A calendar that looks ahead** – Every day's income, spending and end-of-day balance, projected (≈) for the days ahead and red when it would drop below your minimum.
-- 🔁 **Repeating entries** – Pay, rent, bills and subscriptions, added once: daily, weekly, monthly or yearly, ending never, on a date or after a number of times.
-- 📊 **Statistics** – Spending and income by category, per day and per month, and the balance, for any range. Every entry in a table, with CSV export.
-- 🧮 **Amounts do the math** – Type `120+35`, `3*45`, `1.5k` or `3萬`.
-- 📱 **On your phone too** – Kaiji for Android has the same pages and the same database, so a backup made on either opens on the other.
-- 🔄 **Sync between devices** – Optional, through a PostgreSQL server on your network. Each device keeps working without it.
-- 💾 **Backups** – Back up and restore in Settings. The PC also keeps a copy for each of the last 10 days you used it.
-- 🎨 **Fluent and Material You** – Windows 11's look on the PC (Mica, your accent color), your wallpaper's colors on Android 12 and later, light and dark on both.
+- 💰 **Left to spend** — Monthly and daily spending room after upcoming bills and savings.
+- 📅 **Look-ahead calendar** — Daily income, spending, and projected balances, flagged if below your minimum.
+- 🔁 **Repeating entries** — Schedule income or expenses daily, weekly, monthly, or yearly, with optional end dates or limits.
+- 📊 **Statistics** — Explore income, spending, and balances by category and date range; view entries and export CSV.
+- 🧮 **Quick calculations** — Enter expressions like `120+35`, `3*45`, `1.5k`, or `3萬`.
+- 📱 **Android companion** — Use the same pages and database; backups work across PC and Android.
+- 🔄 **Optional device sync** — Sync through your network’s PostgreSQL server; each device works offline.
+- 💾 **Backups** — Back up and restore in Settings; PC keeps daily copies for the last 10 days you use it.
 
 ## Screenshots
 
