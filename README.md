@@ -13,7 +13,7 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 
 - 💰 **Left to spend** — Monthly and daily spending room after upcoming bills and savings.
 - 📅 **Look-ahead calendar** — Daily income, spending, and projected balances, flagged if below your minimum.
-- 🔁 **Repeating entries** — Schedule income or expenses daily, weekly, monthly, or yearly, with optional end dates or limits.
+- 🔁 **Repeating entries** — Schedule income or expenses daily, weekly, monthly, or yearly, with end dates or limits.
 - 📊 **Statistics** — Explore income, spending, and balances by category and date range; view entries and export CSV.
 - 🧮 **Quick calculations** — Enter expressions like `120+35`, `3*45`, `1.5k`, or `3萬`.
 - 📱 **Android companion** — Use the same pages and database; backups work across PC and Android.
