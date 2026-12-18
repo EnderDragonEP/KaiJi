@@ -1,0 +1,100 @@
+name: Bug report
+description: Report a bug or an issue.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        # Kaiji bug report
+
+        Before creating a new bug report, please keep the following in mind:
+
+        - **Do not submit a duplicate bug report**: Search for existing bug reports [here](https://github.com/EnderDragonEP/Kaiji/issues?q=is%3Aissue+label%3Abug).
+        - Do not paste your real financial data, `kaiji.db`, or database passwords. Use made-up numbers in screenshots if you can.
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug description
+      description: |
+        - Describe your bug in detail
+        - Add images and videos if possible
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: "How can the bug be triggered? Leave it as \"Unknown\" if you are not sure."
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Android
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      description: e.g. v1.1.0
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: OS version
+      description: Windows version, or Android version and phone model.
+    validations:
+      required: true
+  - type: dropdown
+    id: sync
+    attributes:
+      label: Device sync
+      options:
+        - Not used
+        - Syncing through PostgreSQL
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error logs
+      description: Any error message or output. Remove anything that shows your money or credentials.
+      render: shell
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solution
+      description: If applicable, add a possible solution to the bug.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add additional context here.
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Acknowledgements
+      description: Your bug report will be closed if you don't follow the checklist below.
+      options:
+        - label: I have checked all open and closed bug reports and this is not a duplicate.
+          required: true
+        - label: I have chosen an appropriate title.
+          required: true
+        - label: All requested information has been provided properly.
+          required: true
