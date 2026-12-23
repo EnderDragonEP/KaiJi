@@ -5,7 +5,11 @@ DateTime ymd(int y, int m, int d) => DateTime.utc(y, m, d);
 
 DateTime dateOf(DateTime t) => DateTime.utc(t.year, t.month, t.day);
 
-DateTime today() => dateOf(DateTime.now());
+/// The day it is taken to be instead of the real one, while set: the README's pictures are all
+/// of one day (tools/screenshots.dart). The app never sets it.
+DateTime? todayIs;
+
+DateTime today() => todayIs ?? dateOf(DateTime.now());
 
 DateTime addDays(DateTime d, int n) => DateTime.utc(d.year, d.month, d.day + n);
 

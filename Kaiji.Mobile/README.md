@@ -35,6 +35,11 @@ a phone-sized screen in light and dark.
 The launcher icons and `assets/kaiji.png` come from the desktop icon:
 `python tools/make_icons.py` (needs PySide6).
 
+The phone's pictures in the main README are taken without a phone:
+`flutter test tools/screenshots.dart --dart-define=out=FOLDER` draws the app as the widget tests
+do, with the made-up household of `test/sample.dart`, and saves a picture of Today, Calendar and
+Statistics.
+
 ## Moving your data between PC and phone
 
 - **Phone → PC**: Settings › *Back up* shares a `.db` file (Drive, email, Nearby Share…). On the

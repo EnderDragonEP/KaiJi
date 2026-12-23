@@ -309,7 +309,7 @@ Kaiji.Windows/            Kaiji for Windows (Python, PySide6-Fluent-Widgets)
     fluent.py             theme, accent and colors, and what QFluentWidgets doesn't have
     charts.py             the charts; also entry_list.py, dialogs.py, config.py, icons.py
   tests/                  test_ledger.py, test_sync.py
-  tools/make_ico.py       the exe icon
+  tools/                  make_ico.py (the exe icon), make_screenshots.py (the PC's pictures in this README)
 Kaiji.Mobile/             Kaiji for Android (Flutter): the same logic in Dart, file for file
 build.ps1                 builds the exe and the APK
 LICENSE                   GPL-3.0

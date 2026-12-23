@@ -71,6 +71,7 @@ Then:
 - Add `## [<name>] - <yyyy-mm-dd>` over the last version's section. If the file has `## [Unreleased]`, that heading stays, empty, and the new one goes over what was unreleased.
 - At the bottom, add `[<name>]: https://github.com/EnderDragonEP/KaiJi/compare/v<last>...v<name>` over the other links, and point `[Unreleased]`, if it is there, at `compare/v<name>...HEAD`.
 - In README.md, tick what is done in "To do" and take out of "Limitations" what the version lifts. `Kaiji.Mobile/README.md` says what is not on the phone yet, too.
+- If a page that the README's pictures show looks different than at `<last>` and its picture was not retaken, the `readme-pictures` skill says how.
 - Look for the last version's number written out: `git grep -n "<last>" -- README.md Kaiji.Mobile/README.md .github`. The issue templates give the current version as their example. Leave CHANGELOG.md's `keepachangelog.com/en/1.1.0/` alone: that is the format's version, not Kaiji's.
 
 ## 3. The notices
