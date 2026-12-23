@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Kaiji are listed here, newest first. Kaiji for Android joined in 1.1.0; since then, it and Kaiji for Windows share one version number.
+All notable changes to KaiJi are listed here, newest first. KaiJi for Android joined in 1.1.0; since then, it and KaiJi for Windows share one version number. Up to 1.1.0 the name was written Kaiji 花錢, as the entries of those versions still do.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/).
 
 ## [1.1.0] - 2026-10-31

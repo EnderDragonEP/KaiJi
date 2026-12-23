@@ -1,9 +1,9 @@
 # Third-party notices
 
-Kaiji is licensed under the [GNU General Public License v3.0](LICENSE).
-It is built on the open-source components below. The `dist\Kaiji` folder of Kaiji for Windows and the APK of Kaiji for Android contain the ones listed for them; running from source only needs them installed (see `Kaiji.Windows/requirements.txt` and `Kaiji.Mobile/pubspec.yaml`).
+KaiJi is licensed under the [GNU General Public License v3.0](LICENSE).
+It is built on the open-source components below. The `dist\Kaiji` folder of KaiJi for Windows and the APK of KaiJi for Android contain the ones listed for them; running from source only needs them installed (see `Kaiji.Windows/requirements.txt` and `Kaiji.Mobile/pubspec.yaml`).
 
-## Kaiji for Windows
+## KaiJi for Windows
 
 ### Main components (Windows)
 
@@ -28,9 +28,9 @@ It is built on the open-source components below. The `dist\Kaiji` folder of Kaij
 | typing_extensions | 4.15.0 | PSF-2.0 | <https://github.com/python/typing_extensions> |
 | tzdata | 2025.1 | Apache-2.0 | <https://github.com/python/tzdata> |
 
-The versions are the ones used to build the exe. The widget library's optional blur effect would also bring in NumPy, SciPy and Pillow; Kaiji doesn't use it, so the exe leaves them out.
+The versions are the ones used to build the exe. The widget library's optional blur effect would also bring in NumPy, SciPy and Pillow; KaiJi doesn't use it, so the exe leaves them out.
 
-## Kaiji for Android
+## KaiJi for Android
 
 ### Main components (Android)
 
@@ -48,7 +48,7 @@ The versions are the ones used to build the exe. The widget library's optional b
 | [file_picker](https://pub.dev/packages/file_picker) | 13.3.0 | MIT | <https://github.com/vicajilau/flutter_file_picker> |
 | [dynamic_color](https://pub.dev/packages/dynamic_color) | 2.1.0 | Apache-2.0 | <https://github.com/material-foundation/flutter-packages/tree/main/packages/dynamic_color> |
 | [path](https://pub.dev/packages/path) | 1.9.1 | BSD-3-Clause | <https://github.com/dart-lang/core/tree/main/pkgs/path> |
-| [Material Icons](https://fonts.google.com/icons) font (only the icons Kaiji uses) | – | Apache-2.0 | <https://github.com/google/material-design-icons> |
+| [Material Icons](https://fonts.google.com/icons) font (only the icons KaiJi uses) | – | Apache-2.0 | <https://github.com/google/material-design-icons> |
 
 ### Supporting packages (Android)
 
@@ -65,18 +65,18 @@ The versions are the ones used to build the APK. The packages' parts for other p
 
 ## Not included: PostgreSQL
 
-Sync talks to a PostgreSQL server that you run yourself. The server isn't part of Kaiji; only the client side is (libpq in Kaiji for Windows, the postgres package in Kaiji for Android).
+Sync talks to a PostgreSQL server that you run yourself. The server isn't part of KaiJi; only the client side is (libpq in KaiJi for Windows, the postgres package in KaiJi for Android).
 
 ## GPL-3.0 components
 
-PySide6-Fluent-Widgets is Copyright (c) zhiyiYo. It is used under the GNU General Public License v3.0, the same license as Kaiji; its full text is in [LICENSE](LICENSE).
+PySide6-Fluent-Widgets is Copyright (c) zhiyiYo. It is used under the GNU General Public License v3.0, the same license as KaiJi; its full text is in [LICENSE](LICENSE).
 
 ## Qt, PySide6, PySideSix-Frameless-Window and psycopg (LGPL-3.0)
 
 The exe contains the Qt 6 libraries, Copyright (c) The Qt Company Ltd. and other contributors, and PySide6 and shiboken6, Copyright (c) The Qt Company Ltd. PySideSix-Frameless-Window is Copyright (c) zhiyiYo, and psycopg is Copyright (C) 2020 The Psycopg Team. They are used under the
 [GNU Lesser General Public License v3.0](https://www.gnu.org/licenses/lgpl-3.0.html).
 Qt's source code is available from <https://download.qt.io/official_releases/qt/>, PySide6's from <https://code.qt.io/cgit/pyside/pyside-setup.git/> and psycopg's from <https://github.com/psycopg/psycopg>.
-Because Kaiji's complete source code and build script are public, you can rebuild the exe with modified versions of these libraries.
+Because KaiJi's complete source code and build script are public, you can rebuild the exe with modified versions of these libraries.
 
 ## libpq (PostgreSQL License)
 

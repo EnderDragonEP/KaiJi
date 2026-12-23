@@ -1,6 +1,6 @@
-# Kaiji 花錢 for Android
+# KaiJi 開吉 for Android
 
-Kaiji on your phone: the same Today, Calendar, Statistics, Repeating, Estimator and Settings
+KaiJi on your phone: the same Today, Calendar, Statistics, Repeating, Estimator and Settings
 pages as on the PC, the same money logic (ported from `ledger.py` and `estimate.py` in
 `Kaiji.Windows/kaiji_app/` and checked against them), and the same database file, so a backup
 made on either one opens on the other - and the same optional sync through PostgreSQL.
@@ -35,6 +35,10 @@ widget tests that go through every page on a phone-sized screen in light and dar
 The launcher icons and `assets/kaiji.png` come from the desktop icon:
 `python tools/make_icons.py` (needs PySide6).
 
+The name is "KaiJi", and "KaiJi 開吉" where Chinese is read. In the app that is `lib/src/name.dart`,
+which goes by all of the phone's languages. Under the icon it is Android's choice among
+`android/app/src/main/res/values*/strings.xml`, which goes by the first of them.
+
 The phone's pictures in the main README are taken without a phone:
 `flutter test tools/screenshots.dart --dart-define=out=FOLDER` draws the app as the widget tests
 do, with the made-up household of `test/sample.dart`, and saves a picture of Today, Calendar and
@@ -52,7 +56,7 @@ puts back what was there. Theme, first day of the week and wallpaper colors belo
 device and aren't part of a backup.
 
 Or let them sync: Settings › *Sync with PostgreSQL*, with the server set up as in the main
-README's "Sync between your PC and phone". The phone syncs while Kaiji is open and once more as
+README's "Sync between your PC and phone". The phone syncs while KaiJi is open and once more as
 you leave it, wherever the server can be reached (your home Wi-Fi, say); changes made elsewhere
 wait and go up later. Pull any page down to sync right away. The password stays in the Android
 Keystore, and Android's own backup leaves it out.
@@ -65,11 +69,11 @@ Keystore, and Android's own backup leaves it out.
 - Settings isn't in the navigation bar: the gear at the top right of Today, Statistics,
   Repeating and Estimator opens it.
 - Colors follow the wallpaper on Android 12 and later (Material You); Settings can switch that
-  off for Kaiji green. Income, expenses and the balance keep the PC's blue, orange and green.
+  off for KaiJi green. Income, expenses and the balance keep the PC's blue, orange and green.
 - CSV export (Settings for everything, the share button in Statistics for its dates) goes to
   the share sheet, with the PC's columns.
 - Not on the phone yet: the entries table in Statistics, and the PC's automatic daily backups
-  (Android's own device backup includes Kaiji's data).
+  (Android's own device backup includes KaiJi's data).
 
 ## Files
 
@@ -77,7 +81,7 @@ Keystore, and Android's own backup leaves it out.
 - `lib/src/` the logic, each a port of the desktop file it names: `money.dart` (money.py),
   `ledger.dart` (ledger.py), `estimate.dart` (estimate.py), `store.dart` (store.py, the same
   tables), `sync.dart` (sync.py, the same server tables), `app_state.dart` (the controller in
-  app.py), plus `dates.dart` and `models.dart`.
+  app.py), `name.dart` (name.py), plus `dates.dart` and `models.dart`.
 - `lib/src/ui/` the screens: `home.dart` (theme and navigation), `today_page.dart`,
   `calendar_page.dart`, `stats_page.dart`, `repeating_page.dart`, `estimator_page.dart`,
   `settings_page.dart` (with the categories and the first-run setup), `sync_page.dart` (sync's

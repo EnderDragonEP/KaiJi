@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        # Kaiji question
+        # KaiJi question
 
         Before creating a new question, please keep the following in mind:
 

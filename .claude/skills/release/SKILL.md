@@ -1,11 +1,11 @@
 ---
 name: release
-description: "Releases a new version of Kaiji on GitHub: version, changelog, third-party notices, the Windows zip and the Android APK, the checks on both, the tag and the release page. Use when asked to release, publish, ship or cut a version of Kaiji, to prepare a release, or to say what a release takes."
+description: "Releases a new version of KaiJi on GitHub: version, changelog, third-party notices, the Windows zip and the Android APK, the checks on both, the tag and the release page. Use when asked to release, publish, ship or cut a version of KaiJi, to prepare a release, or to say what a release takes."
 ---
 
-# Releasing Kaiji
+# Releasing KaiJi
 
-A release is a commit that names the version, an annotated tag on it, and a page on GitHub Releases with two files: `Kaiji-<name>-windows.zip` and `Kaiji-<name>-android.apk`. Kaiji for Windows and Kaiji for Android share one version number and are released together. Every Kaiji asks GitHub for the latest release when it starts, so publishing is also what tells the people who have Kaiji that there is a new one.
+A release is a commit that names the version, an annotated tag on it, and a page on GitHub Releases with two files: `Kaiji-<name>-windows.zip` and `Kaiji-<name>-android.apk`. KaiJi for Windows and KaiJi for Android share one version number and are released together. Every KaiJi asks GitHub for the latest release when it starts, so publishing is also what tells the people who have KaiJi that there is a new one.
 
 1.0.0 and 1.1.0 were released before this was written down: their pages have the changelog and MD5 sums, and their tags are not annotated. Later releases look like step 9.
 
@@ -19,7 +19,7 @@ Stop and say so if any of these fails:
 
 - The working tree is clean, on `main`, and holds what the release is to have (`git status -sb`, `git log origin/main..HEAD`).
 - `gh auth status` is logged in.
-- This PC has the key that signed the last release. The APK is signed with the debug key of the PC that builds it (`Kaiji.Mobile/android/app/build.gradle.kts`), and Android installs an update only when it is signed with the key of the Kaiji it has. Not every PC that builds Kaiji has that key.
+- This PC has the key that signed the last release. The APK is signed with the debug key of the PC that builds it (`Kaiji.Mobile/android/app/build.gradle.kts`), and Android installs an update only when it is signed with the key of the KaiJi it has. Not every PC that builds KaiJi has that key.
 
   ```powershell
   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
@@ -33,13 +33,13 @@ Stop and say so if any of these fails:
   ```
 
   With another digest, an APK built here installs on a new phone and fails as an update. The `debug.keystore` of the PC that made the last release has to be copied here first (README, "Updating"): that is the user's to do, and so is any change of key. Never commit a keystore.
-- The Python that builds has every package Kaiji needs:
+- The Python that builds has every package KaiJi needs:
 
   ```powershell
   python .claude\skills\release\scripts\built_with.py
   ```
 
-  Nothing in its list may be `MISSING`, psycopg above all. Kaiji loads psycopg only once sync is on, so without it the tests pass, the build succeeds, and the exe cannot sync. `pip install -r Kaiji.Windows\requirements.txt pyinstaller` installs what is missing, and what the script itself needs to run.
+  Nothing in its list may be `MISSING`, psycopg above all. KaiJi loads psycopg only once sync is on, so without it the tests pass, the build succeeds, and the exe cannot sync. `pip install -r Kaiji.Windows\requirements.txt pyinstaller` installs what is missing, and what the script itself needs to run.
 
 ## 1. The version
 
@@ -72,14 +72,14 @@ Then:
 - At the bottom, add `[<name>]: https://github.com/EnderDragonEP/KaiJi/compare/v<last>...v<name>` over the other links, and point `[Unreleased]`, if it is there, at `compare/v<name>...HEAD`.
 - In README.md, tick what is done in "To do" and take out of "Limitations" what the version lifts. `Kaiji.Mobile/README.md` says what is not on the phone yet, too.
 - If a page that the README's pictures show looks different than at `<last>` and its picture was not retaken, the `readme-pictures` skill says how.
-- Look for the last version's number written out: `git grep -n "<last>" -- README.md Kaiji.Mobile/README.md .github`. The issue templates give the current version as their example. Leave CHANGELOG.md's `keepachangelog.com/en/1.1.0/` alone: that is the format's version, not Kaiji's.
+- Look for the last version's number written out: `git grep -n "<last>" -- README.md Kaiji.Mobile/README.md .github`. The issue templates give the current version as their example. Leave CHANGELOG.md's `keepachangelog.com/en/1.1.0/` alone: that is the format's version, not KaiJi's.
 
 ## 3. The notices
 
 THIRD_PARTY_NOTICES.md lists what is inside the exe and the APK, each with the version it was built with, and `build.ps1` puts the file into the zip. So it is brought up to date before the build, for this PC:
 
 ```powershell
-python .claude\skills\release\scripts\built_with.py                        # Kaiji for Windows
+python .claude\skills\release\scripts\built_with.py                        # KaiJi for Windows
 flutter --version                                                          # Flutter and Dart
 Push-Location Kaiji.Mobile; flutter pub deps --no-dev --style=compact; Pop-Location
 git diff --stat v<last> -- Kaiji.Mobile/pubspec.lock Kaiji.Windows/requirements.txt
@@ -147,7 +147,7 @@ The exe must say `<name>`. Keep the two checksums for the release notes.
 
 The tests run the source. This runs what people download.
 
-### Kaiji for Windows
+### KaiJi for Windows
 
 The exe out of the zip, on data of its own: first the last release's, which makes a database, then the new one, which has to open it.
 
@@ -159,9 +159,9 @@ Expand-Archive <try>\Kaiji-<last>-windows.zip <try>\last
 .claude\skills\release\scripts\try_exe.ps1 <try>\new\Kaiji\Kaiji.exe <try>\data -Shot <try>\kaiji.png
 ```
 
-Each must end with "Kaiji started and closed as it should", and the picture must show the Today page. The script never touches the user's own Kaiji data (its first lines say how). It does put Kaiji's window in front of whatever the user is doing, for some ten seconds each time: say so first if they are at the computer.
+Each must end with "Kaiji started and closed as it should" (the script's own words), and the picture must show the Today page. The script never touches the user's own KaiJi data (its first lines say how). It does put KaiJi's window in front of whatever the user is doing, for some ten seconds each time: say so first if they are at the computer.
 
-### Kaiji for Android
+### KaiJi for Android
 
 On an emulator, with the last release as it is on GitHub. `adb devices` lists a running one as `emulator-5554` or the like; if there is none, ask the user to start one (`& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -list-avds` names those this PC has). The user's phone may be in the list as well: every `adb` command names the emulator with `-s`, so that nothing lands on the phone.
 
@@ -191,14 +191,14 @@ adb -s emulator-5554 shell input text 12345
 
 Take a picture after each step that changes the screen, and look at it before the next. Remove `/sdcard/kaiji.png` when done.
 
-A Kaiji that is on the emulator already may refuse the last release, being newer or signed on another PC. Uninstalling it (`adb -s emulator-5554 uninstall com.enderdragonep.kaiji`) wipes what was set up in it, so tell the user that it was done, or ask first if they may care. Or have the user install the new APK over the Kaiji on their phone instead.
+A KaiJi that is on the emulator already may refuse the last release, being newer or signed on another PC. Uninstalling it (`adb -s emulator-5554 uninstall com.enderdragonep.kaiji`) wipes what was set up in it, so tell the user that it was done, or ask first if they may care. Or have the user install the new APK over the KaiJi on their phone instead.
 
 ## 8. Commit, tag, push
 
 ```powershell
 git add CHANGELOG.md README.md THIRD_PARTY_NOTICES.md Kaiji.Mobile/README.md Kaiji.Mobile/pubspec.yaml Kaiji.Mobile/lib/src/updates.dart Kaiji.Windows/kaiji_app/config.py .github/ISSUE_TEMPLATE
 git commit -m "chore: release <name>"        # with a body of what changed in these files
-git tag -a v<name> -m "Kaiji <name>: <a few words on what it brings>"
+git tag -a v<name> -m "KaiJi <name>: <a few words on what it brings>"
 git push origin main
 git push origin v<name>
 ```
@@ -210,7 +210,7 @@ The tag is annotated, on the release commit. The two files were built before the
 The notes follow one layout, so that a user finds the same things in the same place each time. Fill it in and save it to a scratch file:
 
 ```markdown
-<Two or three sentences on what the version brings, for someone who uses Kaiji.>
+<Two or three sentences on what the version brings, for someone who uses KaiJi.>
 
 ## Install
 
@@ -221,8 +221,8 @@ The notes follow one layout, so that a user finds the same things in the same pl
 
 **Updating from <last>?** Your data isn't in the program's files, so it stays.
 
-- **PC:** close Kaiji, then replace `Kaiji.exe` and `_internal\` in your `Kaiji` folder with the new ones. Delete the old `_internal\` instead of copying over it.
-- **Phone:** install the APK over the Kaiji you have. A Kaiji you built yourself is signed with a different key, so this one won't install over it: **Settings → Back up**, uninstall it, install this one, then **Settings → Restore**.
+- **PC:** close KaiJi, then replace `Kaiji.exe` and `_internal\` in your `Kaiji` folder with the new ones. Delete the old `_internal\` instead of copying over it.
+- **Phone:** install the APK over the KaiJi you have. A KaiJi you built yourself is signed with a different key, so this one won't install over it: **Settings → Back up**, uninstall it, install this one, then **Settings → Restore**.
 
 ## What's new
 
@@ -257,13 +257,13 @@ gh api repos/EnderDragonEP/KaiJi/releases/latest -q .tag_name
 .claude\skills\release\scripts\try_exe.ps1 <try>\last\Kaiji\Kaiji.exe <try>\notice -Updates -Shot <try>\notice.png
 ```
 
-Two files, their digests the checksums of step 6, not a draft, and the latest release. The last command starts the last release's exe with its check for updates on: the picture must show "Kaiji `<name>` is out", which is what everyone who has Kaiji sees from now on. If it does not, give GitHub longer to answer (`-Settle 15`) before doubting the release.
+Two files, their digests the checksums of step 6, not a draft, and the latest release. The last command starts the last release's exe with its check for updates on: the picture must show "KaiJi `<name>` is out" ("Kaiji `<name>` is out" from an exe of 1.1.0 or earlier, from before the name was written KaiJi), which is what everyone who has KaiJi sees from now on. If it does not, give GitHub longer to answer (`-Settle 15`) before doubting the release.
 
 ## Afterwards
 
-Tell the user where the release is, what was checked and how, and what is left on the emulator (step 7: the new Kaiji, with what was set up in it).
+Tell the user where the release is, what was checked and how, and what is left on the emulator (step 7: the new KaiJi, with what was set up in it).
 
-The key that signs Kaiji is a debug keystore, `%USERPROFILE%\.android\debug.keystore`, which Android Studio makes anew, and different, when it is gone. If it has no copy elsewhere, remind them: without it, no later version can install over this one.
+The key that signs KaiJi is a debug keystore, `%USERPROFILE%\.android\debug.keystore`, which Android Studio makes anew, and different, when it is gone. If it has no copy elsewhere, remind them: without it, no later version can install over this one.
 
 ## Mistakes to avoid
 

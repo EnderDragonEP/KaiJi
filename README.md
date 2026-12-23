@@ -1,13 +1,13 @@
-# Kaiji 花錢
+# KaiJi 開吉
 
 ![Banner](.asset/banner.png)
 
-A monthly spending tracker for Windows 10/11 and Android. Put your income and spending on a calendar, including what's still to come like pay day and rent, and Kaiji shows what your balance will be on any day and how much you can still spend this month.
+A monthly spending tracker for Windows 10/11 and Android. Put your income and spending on a calendar, including what's still to come like pay day and rent, and KaiJi shows what your balance will be on any day and how much you can still spend this month.
 No account and no cloud: your data stays on your own devices, and they can sync through your own PostgreSQL server if you like.
 
-![Kaiji's Today page: what's left to spend this month, the balance, what's coming up and the balance chart](.asset/screenshot-today.png)
+![KaiJi's Today page: what's left to spend this month, the balance, what's coming up and the balance chart](.asset/screenshot-today.png)
 
-> 💡 **Fun fact:** the name "Kaiji" comes from the Taiwanese Hokkien sound for 'spending money', which is just what the app is about: budgeting, and knowing what you can still spend.
+> 💡 **Fun fact:** the name "KaiJi" comes from the Taiwanese Hokkien sound for 'spending money', which is just what the app is about: budgeting, and knowing what you can still spend. Where Chinese is read, the app's title is **KaiJi 開吉**: on a device that has Chinese among its languages, or whose region is Taiwan, China, Hong Kong, Macao or Singapore. Everywhere else it is **KaiJi**.
 
 ## Features
 
@@ -41,16 +41,16 @@ On the phone:
 | --- | --- | --- |
 | <img src=".asset/screenshot-phone-today.png" alt="Today on the phone: left to spend, the balance and what's coming up" width="260"> | <img src=".asset/screenshot-phone-calendar.png" alt="The calendar on the phone, with the selected day's entries" width="260"> | <img src=".asset/screenshot-phone-statistics.png" alt="Statistics on the phone: totals and the money-flow diagram" width="260"> |
 
-The screenshots are in dark mode; Kaiji follows your light or dark setting, or you can pick one in Settings. The household in them is made up.
+The screenshots are in dark mode; KaiJi follows your light or dark setting, or you can pick one in Settings. The household in them is made up.
 
 ## Quick start
 
-1. Get Kaiji running:
+1. Get KaiJi running:
    - **PC:** build it with `.\build.ps1` and start `dist\Kaiji\Kaiji.exe` (see [Build](#build)), or [run it from source](#run-from-source).
    - **Phone:** build it with `.\build.ps1 android`, copy `dist\Kaiji-release.apk` to your phone and open it (Android asks you to allow installing apps from where you opened it), or install it over USB with `flutter install`.
 2. The first time, a short setup asks for:
    - your **currency**;
-   - the **money you have today**, all your accounts together (Kaiji works out every other day's balance from it);
+   - the **money you have today**, all your accounts together (KaiJi works out every other day's balance from it);
    - your **monthly pay** and its day (optional);
    - a **savings goal** per month (optional).
 
@@ -72,7 +72,7 @@ On the PC, the calendar takes the keyboard: the arrow keys move between days, Pa
 
 Spend about the daily amount and the daily amount stays the same; spend more and it drops for the rest of the month.
 
-The rest of the plan is in the same place. The **starting balance** is what you had at the start of a day, all accounts together; every other day's balance is worked out from it, and without one balances simply add up from your first entry. **Keep at least** is your minimum: Kaiji warns you when your balance is heading below it and never counts it as money to spend.
+The rest of the plan is in the same place. The **starting balance** is what you had at the start of a day, all accounts together; every other day's balance is worked out from it, and without one balances simply add up from your first entry. **Keep at least** is your minimum: KaiJi warns you when your balance is heading below it and never counts it as money to spend.
 
 ## Repeating entries
 
@@ -88,22 +88,22 @@ Deletes and skips can be undone from the notice that appears. ↩️
 
 ## Estimator
 
-The **Estimator** page answers "when will I have NT$300,000?". Type the amount, and Kaiji looks ahead day by day, up to 40 years:
+The **Estimator** page answers "when will I have NT$300,000?". Type the amount, and KaiJi looks ahead day by day, up to 40 years:
 
 - **What's planned** counts as the calendar shows it: repeating entries on their dates, until they end, and entries dated ahead.
-- **Everyday spending** isn't planned, so Kaiji takes off your average: what went out beyond your repeating entries per month over the last 1, 3, 6 or 12 months, spread evenly over the days ahead. That's your other entries; a date of a repeating entry that you changed on its own, or skipped, counts for the difference only. Type your own figure over the average to see what spending less, or more, would do.
+- **Everyday spending** isn't planned, so KaiJi takes off your average: what went out beyond your repeating entries per month over the last 1, 3, 6 or 12 months, spread evenly over the days ahead. That's your other entries; a date of a repeating entry that you changed on its own, or skipped, counts for the difference only. Type your own figure over the average to see what spending less, or more, would do.
 
-The answer is the first day your balance reaches the amount. Between pay day and the rent it can drop below again; Kaiji then also says from which day it stays above, which is the day after the last dip, once a whole year passes without another. The amount and the figure you typed are kept with your data, so they're in your backups and on your other devices.
+The answer is the first day your balance reaches the amount. Between pay day and the rent it can drop below again; KaiJi then also says from which day it stays above, which is the day after the last dip, once a whole year passes without another. The amount and the figure you typed are kept with your data, so they're in your backups and on your other devices.
 
-**Installments**, on the same page, tries a purchase before you make it. The price, a down payment, the number of monthly payments and the yearly interest (0 for interest-free installments) give each payment, the total and the interest. Kaiji then shows the lowest your balance gets while you're paying, in red when that's below your minimum, and how much later you'd reach your amount. **Add as repeating entry** opens the entry form filled in, ending after that many times. A payment is rounded up to a whole unit of your currency, so the total can come to a little more than the price.
+**Installments**, on the same page, tries a purchase before you make it. The price, a down payment, the number of monthly payments and the yearly interest (0 for interest-free installments) give each payment, the total and the interest. KaiJi then shows the lowest your balance gets while you're paying, in red when that's below your minimum, and how much later you'd reach your amount. **Add as repeating entry** opens the entry form filled in, ending after that many times. A payment is rounded up to a whole unit of your currency, so the total can come to a little more than the price.
 
 ## Sync between your PC and phone
 
-Kaiji works on its own on each device. If you have a PostgreSQL server on your network (12 or later; tested with 17), the PC and the phone can also share their data through it. Each keeps its own database and keeps working when the server can't be reached; changes go across when it can, a couple of seconds after you make them and every minute while Kaiji is open.
+KaiJi works on its own on each device. If you have a PostgreSQL server on your network (12 or later; tested with 17), the PC and the phone can also share their data through it. Each keeps its own database and keeps working when the server can't be reached; changes go across when it can, a couple of seconds after you make them and every minute while KaiJi is open.
 
 ### The server, once
 
-Kaiji gets a login and a database of its own, so it can't see or change anything else on the server. As the server's admin (in `psql -U postgres`, say):
+KaiJi gets a login and a database of its own, so it can't see or change anything else on the server. As the server's admin (in `psql -U postgres`, say):
 
 ```sql
 CREATE ROLE kaiji LOGIN;
@@ -121,7 +121,7 @@ Then the devices on your network need to be let in. Many servers already let pas
 hostssl  kaiji     kaiji  192.168.1.0/24   scram-sha-256
 ```
 
-If the server has no TLS set up, use `host` instead of `hostssl`, and turn off **Encrypted connection** in Kaiji. Kaiji makes its tables itself, in a `kaiji` schema, the first time it connects.
+If the server has no TLS set up, use `host` instead of `hostssl`, and turn off **Encrypted connection** in KaiJi. KaiJi makes its tables itself, in a `kaiji` schema, the first time it connects.
 
 <details markdown="1">
 <summary>On Home Assistant, with the Postgres 17 app</summary>
@@ -135,7 +135,7 @@ Inside the container, `psql` doesn't ask for a password. If you set `POSTGRES_US
 
 `pg_hba.conf` needs no new line: the image already lets password logins in from anywhere, and your other apps likely rely on that, so leave the file as it is. To see for yourself, run `grep -v '^#' /config/database/pg_hba.conf | grep .` in the container's console.
 
-The app runs without TLS, so turn off **Encrypted connection** in Kaiji. To keep it on instead, make a certificate in the container's console (as `root`), then restart the app once. Your other apps lose their connection for a moment, and those that don't use TLS carry on as before.
+The app runs without TLS, so turn off **Encrypted connection** in KaiJi. To keep it on instead, make a certificate in the container's console (as `root`), then restart the app once. Your other apps lose their connection for a moment, and those that don't use TLS carry on as before.
 
 ```bash
 cd /config/database
@@ -144,7 +144,7 @@ chown postgres:postgres server.crt server.key && chmod 600 server.key
 echo "ssl = on" >> /config/postgresql.conf
 ```
 
-Kaiji's database then goes into your Home Assistant backups along with the app's other data.
+KaiJi's database then goes into your Home Assistant backups along with the app's other data.
 
 </details>
 
@@ -153,14 +153,14 @@ Kaiji's database then goes into your Home Assistant backups along with the app's
 **Settings → Sync with PostgreSQL**, on the PC and on the phone: the server's address, the port (5432), the database and user (`kaiji`) and the password.
 
 - The first device to connect puts its data on the server, so connect the one with your up-to-date data first.
-- A device with no entries of its own takes the server's data. One that has entries asks which to keep: the server's (the PC keeps a copy of its own in the backups folder; the phone offers **Undo**) or its own (the server's data is replaced, and your other devices get it when they next sync). Kaiji doesn't merge the two: they're usually copies of each other from earlier backups, and would double up.
+- A device with no entries of its own takes the server's data. One that has entries asks which to keep: the server's (the PC keeps a copy of its own in the backups folder; the phone offers **Undo**) or its own (the server's data is replaced, and your other devices get it when they next sync). KaiJi doesn't merge the two: they're usually copies of each other from earlier backups, and would double up.
 - Restoring a backup while syncing replaces the server's data too: the backup becomes everyone's data.
 - When the same entry is changed on two devices before they sync, the change that reaches the server last wins.
-- The phone syncs while Kaiji is open and once more as you leave it; nothing runs in the background. Where the server can't be reached (away from home, unless you have a VPN), changes wait and go up when it can.
+- The phone syncs while KaiJi is open and once more as you leave it; nothing runs in the background. Where the server can't be reached (away from home, unless you have a VPN), changes wait and go up when it can.
 - To sync right away, click **Sync now** at the bottom of the navigation pane (or press F5) on the PC, or pull any page down on the phone.
 - **Turn off** leaves the data on the device and on the server as it is.
 
-The password is kept in Windows Credential Manager on the PC and in the Android Keystore on the phone, never in Kaiji's database, its settings file or a backup. Android's own backup leaves it out too, so a restored phone asks for it again.
+The password is kept in Windows Credential Manager on the PC and in the Android Keystore on the phone, never in KaiJi's database, its settings file or a backup. Android's own backup leaves it out too, so a restored phone asks for it again.
 
 <details markdown="1">
 <summary>How sync works</summary>
@@ -178,13 +178,13 @@ The server's side is in [sync.py](Kaiji.Windows/kaiji_app/sync.py) and [sync.dar
 - One currency at a time: amounts in other currencies have to be converted by hand.
 - Entries are typed in. There's no import from banks, cards or CSV files.
 - Sync keeps one device's data or the server's when a device first connects, never a merge of both. When two devices change the same entry before they sync, the last one to reach the server wins.
-- The phone only syncs while Kaiji is open (and once as you leave it), and only where it can reach the server.
-- Not on the phone yet: the entries table in Statistics, and the PC's automatic daily backups (Android's own backup includes Kaiji's data instead).
-- Kaiji for Windows needs Windows 10 or 11, and Kaiji for Android needs Android 7.0 or later. There's no iPhone version.
+- The phone only syncs while KaiJi is open (and once as you leave it), and only where it can reach the server.
+- Not on the phone yet: the entries table in Statistics, and the PC's automatic daily backups (Android's own backup includes KaiJi's data instead).
+- KaiJi for Windows needs Windows 10 or 11, and KaiJi for Android needs Android 7.0 or later. There's no iPhone version.
 
 ## To do
 
-- [x] Kaiji for Android
+- [x] KaiJi for Android
 - [x] Sync between devices through PostgreSQL
 - [ ] The entries table in Statistics on the phone
 - [ ] Automatic daily backups on the phone
@@ -196,9 +196,9 @@ Everything stays on your own devices, and on your server if you sync. The PC and
 
 | What | PC | Phone |
 | --- | --- | --- |
-| Your money: entries, repeating entries, categories, plan and currency | `%APPDATA%\Kaiji\kaiji.db` | `kaiji.db` in Kaiji's private storage |
-| Automatic backups | `%APPDATA%\Kaiji\backups\`: one for each of the last 10 days Kaiji ran, and one before every restore or before taking the server's data | – (Android's own backup includes Kaiji's data) |
-| Settings: theme, accent color, first day of the week, where to sync | `%APPDATA%\Kaiji\config.json` | Kaiji's app preferences |
+| Your money: entries, repeating entries, categories, plan and currency | `%APPDATA%\Kaiji\kaiji.db` | `kaiji.db` in KaiJi's private storage |
+| Automatic backups | `%APPDATA%\Kaiji\backups\`: one for each of the last 10 days KaiJi ran, and one before every restore or before taking the server's data | – (Android's own backup includes KaiJi's data) |
+| Settings: theme, accent color, first day of the week, where to sync | `%APPDATA%\Kaiji\config.json` | KaiJi's app preferences |
 | The sync password | Windows Credential Manager, as `Kaiji/PostgreSQL` | the Android Keystore |
 
 **Settings → Your data → Open folder** opens the PC's folder. Theme, first day of the week and wallpaper colors belong to each device and aren't part of a backup.
@@ -214,26 +214,26 @@ A restore replaces everything on that device. The PC keeps a copy of what was th
 
 Your data, backups and settings aren't in the program's files, so an update keeps them. 🔄 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version; Settings → About shows the version you have.
 
-**Is there a new version?** Kaiji checks [Releases](https://github.com/EnderDragonEP/KaiJi/releases) each time it starts, and says so only when there's a newer one, with a **Download** button that opens its page. **Settings → About → Check for updates** checks right away, and **Check for updates when Kaiji starts** turns the start-up check off.
+**Is there a new version?** KaiJi checks [Releases](https://github.com/EnderDragonEP/KaiJi/releases) each time it starts, and says so only when there's a newer one, with a **Download** button that opens its page. **Settings → About → Check for updates** checks right away, and **Check for updates when KaiJi starts** turns the start-up check off.
 
-- **PC, built exe:** close Kaiji, then replace the `Kaiji` folder's `Kaiji.exe` and `_internal\` with the new build's. Delete the old `_internal\` instead of copying over it, so no files from the old version stay mixed in.
+- **PC, built exe:** close KaiJi, then replace the `Kaiji` folder's `Kaiji.exe` and `_internal\` with the new build's. Delete the old `_internal\` instead of copying over it, so no files from the old version stay mixed in.
 - **PC, from source:** `git pull`, then run `pip install -r Kaiji.Windows\requirements.txt` again in case something new is needed.
-- **Phone:** install the new APK over the old one. Android keeps Kaiji's data.
+- **Phone:** install the new APK over the old one. Android keeps KaiJi's data.
 
-The APK is signed with the debug key of the PC that built it (`%USERPROFILE%\.android\debug.keystore`), and Android only updates an app with an APK signed with the same key. An APK built on another PC can't update it (Android says the app wasn't installed). Back up on the phone first, uninstall Kaiji, install the new APK and restore the backup, or let it take the server's data. To build on more than one PC, copy that `debug.keystore` between them.
+The APK is signed with the debug key of the PC that built it (`%USERPROFILE%\.android\debug.keystore`), and Android only updates an app with an APK signed with the same key. An APK built on another PC can't update it (Android says the app wasn't installed). Back up on the phone first, uninstall KaiJi, install the new APK and restore the backup, or let it take the server's data. To build on more than one PC, copy that `debug.keystore` between them.
 
 ## Uninstalling
 
 - **PC:** delete the `Kaiji` folder (the built exe) or the repository (running from source). Your data stays in `%APPDATA%\Kaiji` until you delete that folder too. If sync is on, turn it off first so the saved password goes as well, or remove `Kaiji/PostgreSQL` from Windows Credential Manager.
-- **Phone:** uninstall Kaiji in Android's settings. That deletes its data and the saved password, so back up first if you want to keep them.
-- **Server:** `DROP DATABASE kaiji; DROP ROLE kaiji;` as the server's admin removes Kaiji from it.
+- **Phone:** uninstall KaiJi in Android's settings. That deletes its data and the saved password, so back up first if you want to keep them.
+- **Server:** `DROP DATABASE kaiji; DROP ROLE kaiji;` as the server's admin removes KaiJi from it.
 
 ## Offline and privacy
 
-Kaiji has no account, no ads and no tracking. It goes online for two things only:
+KaiJi has no account, no ads and no tracking. It goes online for two things only:
 
 - **Sync**, with the server you set up, and only while sync is on. With sync off, the PC doesn't even load the PostgreSQL driver.
-- **Checking for updates**: when Kaiji starts (unless you turn that off in Settings → About), and when you press **Check for updates**, it asks GitHub for the latest release of Kaiji. That request carries Kaiji's version and nothing about you or your data.
+- **Checking for updates**: when KaiJi starts (unless you turn that off in Settings → About), and when you press **Check for updates**, it asks GitHub for the latest release of KaiJi. That request carries KaiJi's version and nothing about you or your data.
 
 Backups and CSV exports go only where you send them.
 
@@ -241,7 +241,7 @@ Backups and CSV exports go only where you send them.
 
 ### PC
 
-You need Python 3 (64-bit; Kaiji is developed with 3.12).
+You need Python 3 (64-bit; KaiJi is developed with 3.12).
 
 ```powershell
 git clone https://github.com/EnderDragonEP/KaiJi
@@ -253,7 +253,7 @@ pythonw Kaiji.Windows\Kaiji.pyw      # or double-click Kaiji.pyw
 <details markdown="1">
 <summary>About requirements.txt</summary>
 
-- **PySide6** and **PySide6-Fluent-Widgets** are the app. Kaiji uses PySide6 only: PyQt6 and PySide6 are two separate bindings of the same Qt and one process can't mix them, and PySide6-Fluent-Widgets is built on PySide6.
+- **PySide6** and **PySide6-Fluent-Widgets** are the app. KaiJi uses PySide6 only: PyQt6 and PySide6 are two separate bindings of the same Qt and one process can't mix them, and PySide6-Fluent-Widgets is built on PySide6.
 - **psycopg** (with its own libpq, `psycopg[binary]`) talks to PostgreSQL. It's only loaded once sync is on.
 
 </details>
@@ -291,15 +291,15 @@ The exe's icon is drawn by `Kaiji.Windows/kaiji_app/icons.py` and written by `Ka
 <details markdown="1">
 <summary>What the build leaves out, and why</summary>
 
-PyInstaller follows every import it can find, optional ones included. The widget library has an optional blur effect that imports SciPy, Pillow and NumPy, and SciPy in turn reaches an installed PyTorch, so on a PC that has those packages the exe folder would be several gigabytes. Kaiji uses none of them, so `build.ps1` leaves them out, along with tkinter, Qt WebEngine and Qt Quick. It does add psycopg's own libpq (`psycopg_binary`), which PyInstaller doesn't find by itself.
+PyInstaller follows every import it can find, optional ones included. The widget library has an optional blur effect that imports SciPy, Pillow and NumPy, and SciPy in turn reaches an installed PyTorch, so on a PC that has those packages the exe folder would be several gigabytes. KaiJi uses none of them, so `build.ps1` leaves them out, along with tkinter, Qt WebEngine and Qt Quick. It does add psycopg's own libpq (`psycopg_binary`), which PyInstaller doesn't find by itself.
 
 </details>
 
 ## Tests
 
 ```powershell
-python -m unittest discover Kaiji.Windows\tests     # Kaiji for Windows
-cd Kaiji.Mobile; flutter test                        # Kaiji for Android
+python -m unittest discover Kaiji.Windows\tests     # KaiJi for Windows
+cd Kaiji.Mobile; flutter test                        # KaiJi for Android
 ```
 
 They cover the money logic (repeating dates, balances, left to spend, the Estimator's forecast and installments, amounts), the database, the screens of the phone app, and sync between two devices. The sync tests run against an in-memory stand-in for the server, and against a real PostgreSQL too when `KAIJI_TEST_PG` names a database made for testing (everything in its `kaiji` schema is deleted). For example, a throwaway one in Docker:
@@ -312,7 +312,7 @@ $env:KAIJI_TEST_PG = "host=127.0.0.1 port=55432 dbname=postgres user=postgres pa
 ## How it works
 
 ```text
-Kaiji.Windows/            Kaiji for Windows (Python, PySide6-Fluent-Widgets)
+Kaiji.Windows/            KaiJi for Windows (Python, PySide6-Fluent-Widgets)
   Kaiji.pyw               starts it
   kaiji_app/
     app.py                the controller that owns the data, and main()
@@ -323,11 +323,13 @@ Kaiji.Windows/            Kaiji for Windows (Python, PySide6-Fluent-Widgets)
     store.py              the SQLite database
     sync.py               sync through PostgreSQL (credentials.py keeps the password)
     money.py              amounts: parsing (with arithmetic) and formatting
+    name.py               the app's name: KaiJi, or KaiJi 開吉 where Chinese is read
     fluent.py             theme, accent and colors, and what QFluentWidgets doesn't have
     charts.py             the charts; also entry_list.py, dialogs.py, config.py, icons.py
   tests/                  test_ledger.py, test_estimate.py, test_sync.py
-  tools/                  make_ico.py (the exe icon), make_screenshots.py (the PC's pictures in this README)
-Kaiji.Mobile/             Kaiji for Android (Flutter): the same logic in Dart, file for file
+  tools/                  make_ico.py (the exe icon), make_screenshots.py and make_banner.py (the PC's pictures
+                          and the banner in this README)
+Kaiji.Mobile/             KaiJi for Android (Flutter): the same logic in Dart, file for file
 build.ps1                 builds the exe and the APK
 LICENSE                   GPL-3.0
 THIRD_PARTY_NOTICES.md    the open-source components in the exe and the APK, and their licenses
@@ -349,12 +351,12 @@ CHANGELOG.md              what changed in each version
 
 This software is provided "as is", without warranty of any kind. Use it at your own risk; the author is not responsible for any damage or data loss resulting from its use.
 
-Kaiji is a planning aid, not financial advice. What it shows is worked out from what you enter, and balances for the days ahead are estimates. Keep a backup of data you care about.
+KaiJi is a planning aid, not financial advice. What it shows is worked out from what you enter, and balances for the days ahead are estimates. Keep a backup of data you care about.
 
-Kaiji started as a personal project. It is not affiliated with or endorsed by Microsoft, Google or the PostgreSQL Global Development Group.
+KaiJi started as a personal project. It is not affiliated with or endorsed by Microsoft, Google or the PostgreSQL Global Development Group.
 
 Claude Code was used in the development of this software.
 
 ## License
 
-[GPL-3.0](LICENSE) © 2026 Ender Yang. Kaiji for Windows is built on PySide6-Fluent-Widgets, which is GPLv3, so Kaiji is GPLv3 as well. Dependency information is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), also linked from **Settings → About → Licenses** in both apps.
+[GPL-3.0](LICENSE) © 2026 Ender Yang. KaiJi for Windows is built on PySide6-Fluent-Widgets, which is GPLv3, so KaiJi is GPLv3 as well. Dependency information is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), also linked from **Settings → About → Licenses** in both apps.
