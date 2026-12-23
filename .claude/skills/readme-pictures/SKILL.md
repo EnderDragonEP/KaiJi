@@ -11,12 +11,12 @@ Every screenshot in the README is made by code, from the real app: none is taken
 | --- | --- | --- |
 | `.asset/screenshot-today.png` | `Kaiji.Windows/tools/make_screenshots.py`, scene `today` | the PC's Today page: left to spend, the four balance cards, what's coming up, the balance chart |
 | `.asset/screenshot-calendar.png` | scene `calendar` | October 2026 with the 28th selected: the laptop's installment ("5 of 12") and three entries |
-| `.asset/screenshot-statistics.png` | scene `statistics` | This month: the eight cards, spending and income by category |
+| `.asset/screenshot-statistics.png` | scene `statistics` | This month: the eight cards, and the money flow from Salary and Refunds to eight categories and Saved |
 | `.asset/screenshot-repeating.png` | scene `repeating` | the three cards and the six repeating entries |
 | `.asset/screenshot-estimator.png` | scene `estimator` | the Estimator: when NT$300,000 is reached, the four cards, the balance chart with the target line |
 | `.asset/screenshot-phone-today.png` | `Kaiji.Mobile/tools/screenshots.dart`, page `Today` | Today on the phone |
 | `.asset/screenshot-phone-calendar.png` | page `Calendar` | October 2026 with today, the 30th, selected |
-| `.asset/screenshot-phone-statistics.png` | page `Statistics` | This month |
+| `.asset/screenshot-phone-statistics.png` | page `Statistics` | This month: the six cards and the top of the money flow |
 | `.asset/banner.png` | nothing in the repository | the icon, the name and the tagline |
 
 All eight screenshots show one made-up household on one day, 2026-10-30, in dark mode and in Kaiji's own green. The household is written twice, line for line: `Kaiji.Mobile/test/sample.dart` (the phone's pictures, and the widget tests) and `sample()` in `make_screenshots.py`.
@@ -73,7 +73,7 @@ python .claude\skills\readme-pictures\scripts\compare.py <scratch>\pc --with <sc
 
 Read each changed picture, the whole of it. A picture goes into a public repository, and stays in its history.
 
-- **The made-up household, and no other.** Rent NT$16,000, Salary NT$48,000, Friday 2026/10/30. Any other name, amount or date means the app read something else, and the only other thing on this PC is somebody's real money: stop, and do not keep the picture.
+- **The made-up household, and no other.** Rent NT$16,000, Salary NT$48,000, Friday 2026/10/30, and NT$300,000 to reach in the Estimator (on 2028/04/05). Any other name, amount or date means the app read something else, and the only other thing on this PC is somebody's real money: stop, and do not keep the picture.
 - **The same household in both apps.** Today says NT$7,526 left to spend on the PC and on the phone, and Statistics the same totals. If they differ, the two copies of the household have drifted apart, or the two apps work something out differently, which is a bug to tell the user about.
 - **The right scene**: what the README's alt text says is in the picture is there, and nothing was mid-way (a page still sliding in, a chart not drawn yet, a notice across the top).
 - **Text is text.** On the phone, letters and icons, not boxes: a box is a font that did not load. On the PC, 花錢 in the title bar in a plain sans-serif like the rest, and letters with gray edges, not colored ones.

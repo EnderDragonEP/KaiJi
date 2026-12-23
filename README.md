@@ -29,13 +29,17 @@ The calendar shows each day's spending and the balance at its end, projected (�
 
 | 📊 Statistics | 🔁 Repeating |
 | --- | --- |
-| ![The Statistics page: totals for the month, and spending and income by category](.asset/screenshot-statistics.png) | ![The Repeating page: rent, salary, subscriptions and a laptop paid in 12 installments](.asset/screenshot-repeating.png) |
+| ![The Statistics page: totals for the month, and the money-flow diagram from income to spending by category and what was saved](.asset/screenshot-statistics.png) | ![The Repeating page: rent, salary, subscriptions and a laptop paid in 12 installments](.asset/screenshot-repeating.png) |
+
+The Estimator says when you'll have an amount, from what repeats and what you usually spend:
+
+![The Estimator page: NT$300,000 is reached on 2028/04/05, with the balance now, what repeats and what's spent each month, and a chart of the balance over the next two years with the target line](.asset/screenshot-estimator.png)
 
 On the phone:
 
 | 💰 Today | 📅 Calendar | 📊 Statistics |
 | --- | --- | --- |
-| <img src=".asset/screenshot-phone-today.png" alt="Today on the phone: left to spend, the balance and what's coming up" width="260"> | <img src=".asset/screenshot-phone-calendar.png" alt="The calendar on the phone, with the selected day's entries" width="260"> | <img src=".asset/screenshot-phone-statistics.png" alt="Statistics on the phone: totals and spending by category" width="260"> |
+| <img src=".asset/screenshot-phone-today.png" alt="Today on the phone: left to spend, the balance and what's coming up" width="260"> | <img src=".asset/screenshot-phone-calendar.png" alt="The calendar on the phone, with the selected day's entries" width="260"> | <img src=".asset/screenshot-phone-statistics.png" alt="Statistics on the phone: totals and the money-flow diagram" width="260"> |
 
 The screenshots are in dark mode; Kaiji follows your light or dark setting, or you can pick one in Settings. The household in them is made up.
 
