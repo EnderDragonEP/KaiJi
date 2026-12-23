@@ -85,7 +85,8 @@ Push-Location Kaiji.Mobile; flutter pub deps --no-dev --style=compact; Pop-Locat
 git diff --stat v<last> -- Kaiji.Mobile/pubspec.lock Kaiji.Windows/requirements.txt
 ```
 
-- **Windows**: the tables take the versions the first command prints. The Python packages are not pinned, so they are whatever this PC has, and may differ from the last release's with no change in the repository. A new minor version of Python also changes the link to its license (`docs.python.org/3.12/…`).
+- **Windows**: the tables take the versions the first command prints. The Python packages are not pinned, so they are whatever this PC has, and may differ from the last release's with no change in the repository. A new minor version of Python also changes the link to its license (`docs.python.org/3.14/…`), and the copyright line under it, which is in Python's own `LICENSE.txt`.
+- **One package the first command does not print**: `typing_extensions`. psycopg needs it only before Python 3.13, so on a later Python the script leaves it out, but PyInstaller packs it all the same when it is installed. After the build, `Select-String -Path build\Kaiji\PYZ-00.toc -Pattern "'typing_extensions'" -Quiet` says whether it is in the exe. If it is, it stays in the notices, with the version `python -m pip show typing_extensions` gives, and the notices are copied into `dist\Kaiji` again before the zip is made.
 - **Android**: Flutter and Dart always; the packages only when `pubspec.lock` changed. `pub deps` lists more than the APK holds: the notices leave out the packages' parts for other platforms (`…_linux`, `…_web`, `…_windows`, `…_darwin`, `…_foundation`, `win32`, `web`) and what only the build uses (`hooks`, `code_assets`, `yaml` and the like).
 - A package that is new needs its license and source in the notices; one that is gone is taken out.
 
