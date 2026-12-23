@@ -16,6 +16,7 @@ from .dialogs import EntryDialog, WelcomeDialog, confirm
 from .icons import make_icon
 from .ledger import date_number, fmt_date
 from .page_calendar import CalendarPage
+from .page_estimator import EstimatorPage
 from .page_repeating import RepeatingPage
 from .page_settings import SettingsPage
 from .page_stats import StatisticsPage
@@ -44,11 +45,12 @@ class MainWindow(FluentWindow):
 
         self.pages = {"today": TodayPage(app, self), "calendar": CalendarPage(app, self),
                       "stats": StatisticsPage(app, self), "repeating": RepeatingPage(app, self),
-                      "settings": SettingsPage(app, self)}
+                      "estimator": EstimatorPage(app, self), "settings": SettingsPage(app, self)}
         self.addSubInterface(self.pages["today"], FIF.HOME, "Today")
         self.addSubInterface(self.pages["calendar"], FIF.CALENDAR, "Calendar")
         self.addSubInterface(self.pages["stats"], FIF.PIE_SINGLE, "Statistics")
         self.addSubInterface(self.pages["repeating"], FIF.SYNC, "Repeating")
+        self.addSubInterface(self.pages["estimator"], FIF.MARKET, "Estimator")
         # shown while sync is on; it doesn't open a page
         self.sync_item = self.navigationInterface.addItem(
             "sync", FIF.CLOUD, "Sync now", onClick=self.sync_now, selectable=False,

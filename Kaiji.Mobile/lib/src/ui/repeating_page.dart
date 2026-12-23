@@ -10,6 +10,7 @@ import '../models.dart';
 import '../money.dart' as money;
 import 'actions.dart';
 import 'look.dart';
+import 'settings_page.dart';
 import 'widgets.dart';
 
 class RepeatingPage extends StatelessWidget {
@@ -65,7 +66,7 @@ class RepeatingPage extends StatelessWidget {
     }
 
     return CustomScrollView(slivers: [
-      const SliverAppBar.large(title: Text('Repeating')),
+      const SliverAppBar.large(title: Text('Repeating'), actions: [SettingsButton(), SizedBox(width: 4)]),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         sliver: SliverList.list(children: [

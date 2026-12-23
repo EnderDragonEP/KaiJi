@@ -351,6 +351,26 @@ def totals_by_category(items, kind):
     return sorted(((c, t, n) for c, (t, n) in totals.items()), key=lambda r: -r[1])
 
 
+def money_flow(items, limit=8):
+    """(sources, uses) for the money-flow diagram, each [(key, cents)], both adding up to the same
+    total. Sources: income by category id, largest first, then ("balance", ...) for what the
+    expenses took beyond the income. Uses: expenses by category id, largest first, then
+    ("saved", ...) for the income that wasn't spent. A side with more than `limit` categories
+    keeps the largest and sums the rest as ("other", ...)."""
+    def side(kind):
+        rows = [(c, t) for c, t, _ in totals_by_category(items, kind)]
+        if len(rows) > limit:
+            rows = rows[:limit - 1] + [("other", sum(t for _, t in rows[limit - 1:]))]
+        return rows, sum(t for _, t in rows)
+
+    (sources, income), (uses, expense) = side("income"), side("expense")
+    if expense > income:
+        sources.append(("balance", expense - income))
+    elif income > expense:
+        uses.append(("saved", income - expense))
+    return sources, uses
+
+
 def totals_by_month(items, start, end):
     """[(first day of the month, income, expense)] for every month touching [start, end]."""
     months = []

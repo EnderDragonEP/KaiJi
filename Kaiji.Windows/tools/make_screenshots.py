@@ -36,6 +36,7 @@ SCENES = {
     "calendar": ("screenshot-calendar.png", "calendar"),
     "statistics": ("screenshot-statistics.png", "stats"),
     "repeating": ("screenshot-repeating.png", "repeating"),
+    "estimator": ("screenshot-estimator.png", "estimator"),
 }
 CALENDAR_DAY = (2026, 10, 28)   # the day selected in the calendar's picture: an installment's
 
@@ -68,6 +69,7 @@ def sample(store):
     c = {f"{x.kind}:{x.name}": x.id for x in store.categories()}
     store.set_currency("NT$", 0)
     store.set_plan(Plan(start_balance=3850000, start_date=first, savings_goal=500000, min_balance=1000000))
+    store.set_meta("estimate_target", 30000000)
 
     store.add_rule("income", 4800000, c["income:Salary"], "Salary", "month", 1, datetime.date(2026, 1, 5))
     store.add_rule("expense", 1600000, c["expense:Housing"], "Rent", "month", 1, datetime.date(2026, 1, 1))

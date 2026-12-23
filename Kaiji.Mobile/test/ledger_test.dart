@@ -137,9 +137,12 @@ void main() {
 
     // Oct 2026: 30,000 at the start, rent 15,000 on the 1st, salary 50,000 on the 5th, phone 500
     // on the 15th, today (the 12th) 8,000 spent so far.
-    Ledger scenario(Plan plan, {int todaySpent = 800000, Set<DateTime> rentSkips = const {}}) => Ledger([
+    Ledger scenario(Plan plan,
+            {int todaySpent = 800000, Set<DateTime> rentSkips = const {}, List<Entry> more = const []}) =>
+        Ledger([
           entry(d(2026, 10, 15), 'expense', 50000, food, 'Phone'),
           entry(d(2026, 10, 12), 'expense', todaySpent),
+          ...more,
         ], [
           Rule(1, 'expense', 1500000, rent, 'Rent', 'month', 1, d(2026, 1, 1), skips: rentSkips),
           Rule(2, 'income', 5000000, salary, 'Salary', 'month', 1, d(2026, 1, 5)),
@@ -197,6 +200,26 @@ void main() {
       expect(totalsByCategory(items, 'expense'), [(rent, 3000000, 2), (food, 850000, 2)]);
       expect(totalsByMonth(items, d(2026, 9, 15), d(2026, 10, 31)),
           [(d(2026, 9, 1), 5000000, 1500000), (d(2026, 10, 1), 5000000, 2350000)]);
+    });
+
+    test('money flow', () {
+      var (sources, uses) = moneyFlow(scenario(start).items(d(2026, 10, 1), d(2026, 10, 31)));
+      expect(sources, [(salary, 5000000)]);
+      expect(uses, [(rent, 1500000), (food, 850000), ('saved', 2650000)]);
+      // more went out than came in: the rest came out of the balance
+      (sources, uses) = moneyFlow(scenario(start).items(d(2026, 10, 1), d(2026, 10, 4)));
+      expect(sources, [('balance', 1500000)]);
+      expect(uses, [(rent, 1500000)]);
+      // more categories than fit: the smallest ones together
+      final crowded = scenario(start, more: [
+        Entry(nextId++, d(2026, 10, 2), 'expense', 10000, null, 'Uncategorized'),
+        entry(d(2026, 10, 2), 'expense', 5000, salary),
+      ]);
+      (sources, uses) = moneyFlow(crowded.items(d(2026, 10, 1), d(2026, 10, 31)), 2);
+      expect(uses, [(rent, 1500000), ('other', 865000), ('saved', 2635000)]);
+      expect(sources.fold(0, (s, r) => s + r.$2), uses.fold(0, (s, r) => s + r.$2));
+      (sources, uses) = moneyFlow(const []);
+      expect([sources, uses], [isEmpty, isEmpty]);
     });
 
     test('a skipped date', () {

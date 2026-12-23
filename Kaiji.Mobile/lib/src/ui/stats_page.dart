@@ -1,5 +1,5 @@
-/// Statistics: totals, where the money went and came from, spending per day and month, and the
-/// balance over a date range.
+/// Statistics: totals, the money's flow from its sources to where it went, both by category,
+/// spending per day and month, and the balance over a date range.
 library;
 
 import 'package:flutter/material.dart';
@@ -12,10 +12,12 @@ import '../money.dart' as money;
 import 'actions.dart';
 import 'charts.dart';
 import 'look.dart';
+import 'settings_page.dart';
 import 'widgets.dart';
 
 const _ranges = ['This month', 'Last month', '3 months', '6 months', 'This year', '12 months'];
 const _dailyLimit = 93; // longer ranges show months only
+const _flowLimit = 6; // categories a side of the money flow shows before "Other"
 
 (DateTime, DateTime) _preset(int index, DateTime now) {
   final first = ymd(now.year, now.month, 1);
@@ -71,6 +73,22 @@ class _StatsPageState extends State<StatsPage> {
             (state.category(id).icon, state.category(id).name, total, count),
         ];
 
+    // moneyFlow()'s (key, cents) as the chart's (name, cents, color key)
+    List<(String, int, String)> flow(List<(Object?, int)> side, String kind) => [
+          for (final (key, cents) in side)
+            (
+              switch (key) {
+                'saved' => 'Saved',
+                'balance' => 'From your balance',
+                'other' => 'Other categories',
+                _ => state.category(key as int?).name,
+              },
+              cents,
+              key == 'saved' || key == 'balance' ? 'balance' : kind,
+            ),
+        ];
+    final (sources, uses) = moneyFlow(items, _flowLimit);
+
     final span = daysBetween(start, end) + 1;
     final monthsInRange = totalsByMonth(items, start, end);
     return CustomScrollView(slivers: [
@@ -80,6 +98,8 @@ class _StatsPageState extends State<StatsPage> {
           tooltip: 'Export these dates as CSV',
           onPressed: () => shareCsv(state, start, end, 'kaiji ${iso(start)} to ${iso(end)}.csv'),
         ),
+        const SettingsButton(),
+        const SizedBox(width: 4),
       ]),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -112,6 +132,17 @@ class _StatsPageState extends State<StatsPage> {
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: secondaryText(context))),
           const SizedBox(height: 12),
           TileGrid(_tiles(context, state, start, end, now, expenses, incomes)),
+          const SizedBox(height: 12),
+          SectionCard(
+            title: 'Money flow',
+            child: FlowChart(
+              sources: flow(sources, 'income'),
+              uses: flow(uses, 'expense'),
+              // the middle is the income, or the spending when the balance paid for a part of it
+              total: sources.any((s) => s.$1 == 'balance') ? 'Spending' : 'Income',
+              empty: 'Nothing in this period.',
+            ),
+          ),
           const SizedBox(height: 12),
           SectionCard(
             title: 'Spending by category',

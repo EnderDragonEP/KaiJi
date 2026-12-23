@@ -244,6 +244,28 @@ class KaijiState extends ChangeNotifier {
     await changed();
   }
 
+  /// What the Estimator was left with: (the amount to reach or null, the everyday spending per
+  /// month typed over the average or null, the months the average looks back). Kept with the
+  /// data, so it's in backups and goes to the other devices.
+  (int?, int?, int) get estimate {
+    int? cents(String key) {
+      final text = data.meta[key] ?? '';
+      return RegExp(r'^-?\d+$').hasMatch(text) ? int.tryParse(text) : null;
+    }
+
+    final months = cents('estimate_months');
+    return (cents('estimate_target'), cents('estimate_spending'), months == null || months == 0 ? 3 : months);
+  }
+
+  Future<void> setEstimate(int? target, int? spending, int months) async {
+    final old = estimate;
+    if ((target, spending, months) == old) return;
+    if (target != old.$1) await store.setMeta('estimate_target', target ?? '');
+    if (spending != old.$2) await store.setMeta('estimate_spending', spending ?? '');
+    if (months != old.$3) await store.setMeta('estimate_months', months);
+    await changed();
+  }
+
   Future<void> addCategory(String kind, String name, String icon) async {
     await store.addCategory(kind, name, icon);
     await changed();

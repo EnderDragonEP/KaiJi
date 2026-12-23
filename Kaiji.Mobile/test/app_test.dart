@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kaiji/src/app_state.dart';
 import 'package:kaiji/src/dates.dart';
 import 'package:kaiji/src/store.dart';
+import 'package:kaiji/src/ui/estimator_page.dart';
 import 'package:kaiji/src/ui/home.dart';
 import 'package:kaiji/src/ui/settings_page.dart';
 import 'package:kaiji/src/updates.dart';
@@ -38,6 +39,19 @@ void main() {
 
   Finder nav(String page) => find.descendant(of: find.byType(NavigationBar), matching: find.text(page));
 
+  /// Settings, from the gear in the app bar of the page on show.
+  Future<void> openSettings(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openEstimator(WidgetTester tester) async {
+    await tester.tap(nav('Estimator'));
+    await tester.pumpAndSettle();
+  }
+
+  Finder scrollOf(Type page) => find.descendant(of: find.byType(page), matching: find.byType(Scrollable)).first;
+
   testWidgets('the first run asks for the balance and the pay, then shows Today', (tester) async {
     final state = await start(tester, welcomed: false);
     expect(find.text('Welcome to Kaiji 花錢'), findsOneWidget);
@@ -65,12 +79,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, range)).selected, isTrue);
       }
-      for (final page in ['Today', 'Calendar', 'Statistics', 'Repeating', 'Settings']) {
+      for (final page in ['Today', 'Calendar', 'Statistics', 'Repeating', 'Estimator']) {
         await tester.tap(nav(page));
         await tester.pumpAndSettle();
         await tester.fling(find.byType(Scrollable).hitTestable().first, const Offset(0, -2000), 3000);
         await tester.pumpAndSettle();
       }
+      await openSettings(tester);
+      await tester.fling(find.byType(Scrollable).hitTestable().first, const Offset(0, -2000), 3000);
+      await tester.pumpAndSettle();
     });
   }
 
@@ -128,8 +145,7 @@ void main() {
 
   testWidgets('categories can be added in Settings', (tester) async {
     final state = await start(tester);
-    await tester.tap(nav('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     await tester.ensureVisible(find.text('Expense categories'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Expense categories'));
@@ -146,8 +162,7 @@ void main() {
 
   testWidgets('sync is off until set up, and Connect waits for a server', (tester) async {
     final state = await start(tester);
-    await tester.tap(nav('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     await tester.scrollUntilVisible(find.text('Sync with PostgreSQL'), 300,
         scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
     await tester.pumpAndSettle();
@@ -185,8 +200,7 @@ void main() {
 
   testWidgets('About links to the source and the licenses', (tester) async {
     await start(tester);
-    await tester.tap(nav('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     final licenses = find.widgetWithText(ListTile, 'Licenses');
     await tester.scrollUntilVisible(licenses, 300,
         scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
@@ -200,8 +214,7 @@ void main() {
   testWidgets('checking for updates at start-up can be turned off in Settings', (tester) async {
     final state = await start(tester);
     expect(state.checkUpdates, isTrue); // on unless turned off
-    await tester.tap(nav('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     final toggle = find.widgetWithText(SwitchListTile, 'Check for updates when Kaiji starts');
     await tester.scrollUntilVisible(toggle, 300,
         scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
@@ -217,9 +230,124 @@ void main() {
     expect(find.byType(RefreshIndicator), findsNothing);
     state.syncer.state = 'on'; // as after Syncer.start, without a server to reach
     await tester.pumpWidget(KaijiApp(state: state));
-    await tester.tap(nav('Settings'));
+    await tester.tap(nav('Repeating'));
     await tester.pumpAndSettle();
     expect(find.byType(RefreshIndicator), findsOneWidget); // the page on show
+    await openSettings(tester);
+    expect(find.byType(RefreshIndicator), findsOneWidget); // Settings, over it
     state.syncer.state = 'off';
+  });
+
+  testWidgets('Settings opens from the gear, and back returns to the page', (tester) async {
+    await start(tester);
+    expect(nav('Settings'), findsNothing); // not a tab
+    await tester.tap(nav('Repeating'));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(find.text('Your plan'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.textContaining('No repeating entries yet'), findsOneWidget); // Repeating, as it was left
+  });
+
+  testWidgets('the Estimator says when a target is reached, and keeps what was typed', (tester) async {
+    final state = await start(tester, sample: true);
+    await openEstimator(tester);
+    expect(find.text("You'll have NT\$300,000 on"), findsOneWidget); // the sample's target
+
+    final box = find.widgetWithText(TextField, 'I want to have');
+    await tester.enterText(box, '100k+150k');
+    await tester.pump();
+    expect(find.text("You'll have NT\$250,000 on"), findsOneWidget); // right away
+    expect(find.text('= NT\$250,000'), findsOneWidget);
+    expect(state.estimate.$1, 30000000); // kept once the box is left
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(state.estimate.$1, 25000000);
+    expect(tester.widget<TextField>(box).controller!.text, '250,000'); // the calculation became its result
+
+    // Kaiji opened again: the box has what was kept
+    await tester.pumpWidget(const SizedBox());
+    final again = (await tester.runAsync(() => KaijiState.open(state.store)))!;
+    await tester.pumpWidget(KaijiApp(state: again));
+    await tester.pumpAndSettle();
+    await openEstimator(tester);
+    expect(find.text("You'll have NT\$250,000 on"), findsOneWidget);
+    expect(tester.widget<TextField>(box).controller!.text, '250,000');
+    await tester.scrollUntilVisible(find.textContaining('Balance ahead · the next'), 300,
+        scrollable: scrollOf(EstimatorPage));
+  });
+
+  testWidgets("the Estimator says when what's typed isn't an amount, and doesn't keep it", (tester) async {
+    final state = await start(tester, sample: true);
+    await openEstimator(tester);
+    final box = find.widgetWithText(TextField, 'I want to have');
+    await tester.enterText(box, '12 apples');
+    await tester.pump();
+    expect(find.text("That isn't an amount."), findsOneWidget);
+    expect(find.text('Enter the amount you want to have.'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(state.estimate.$1, 30000000); // what was kept stays
+
+    await tester.enterText(box, ''); // emptied: no target at all
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(state.estimate.$1, isNull);
+    expect(find.text("That isn't an amount."), findsNothing);
+
+    // the average can be typed over, and that is kept too
+    final spending = find.widgetWithText(TextField, 'Everyday spending a month');
+    expect(find.text('Your average'), findsOneWidget);
+    await tester.enterText(spending, '12,000');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(state.estimate.$2, 1200000);
+    expect(find.textContaining('Typed · your average is'), findsOneWidget);
+  });
+
+  testWidgets('the Estimator tries a purchase in installments, and makes a repeating entry of it', (tester) async {
+    final state = await start(tester, sample: true);
+    await openEstimator(tester);
+    final page = scrollOf(EstimatorPage);
+    final price = find.widgetWithText(TextField, 'Price');
+    final button = find.ancestor(
+        of: find.text('Add as repeating entry'), matching: find.byWidgetPredicate((w) => w is FilledButton));
+    await tester.scrollUntilVisible(find.text('Add as repeating entry'), 300, scrollable: page);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a price'), findsOneWidget);
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+
+    await tester.enterText(price, '36,000');
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Camera');
+    await tester.pump();
+    expect(find.text('NT\$3,000'), findsOneWidget); // each of the 12 payments
+    expect(find.textContaining('12 payments, the last on'), findsOneWidget);
+    expect(find.text('No interest'), findsOneWidget);
+    expect(find.textContaining(' later'), findsOneWidget); // the target, with the purchase
+    expect(state.data.meta.keys.where((k) => k.startsWith('estimate_')), ['estimate_target']); // not kept
+
+    await tester.enterText(find.widgetWithText(TextField, 'Down payment'), '40,000');
+    await tester.pump();
+    expect(find.text('The down payment is the whole price'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Down payment'), '');
+    await tester.pump();
+
+    await tester.scrollUntilVisible(find.text('Add as repeating entry'), 200, scrollable: page);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add as repeating entry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add expense'), findsOneWidget);
+    expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Amount')).controller!.text, '3,000');
+    // it ends "After" 12 times
+    await tester.scrollUntilVisible(find.textContaining('12 times: the last is on'), 300,
+        scrollable: find.byType(Scrollable).hitTestable().first);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    final rule = state.data.rules.last;
+    expect((rule.note, rule.amount, rule.freq, rule.times, rule.start), ('Camera', 300000, 'month', 12, today()));
   });
 }

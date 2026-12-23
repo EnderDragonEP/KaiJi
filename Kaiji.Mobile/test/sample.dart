@@ -11,6 +11,7 @@ Future<void> fillSample(Store store) async {
   final c = {for (final x in (await store.load()).categories) '${x.kind}:${x.name}': x.id};
   await store.setCurrency('NT\$', 0);
   await store.setPlan(Plan(startBalance: 3850000, startDate: first, savingsGoal: 500000, minBalance: 1000000));
+  await store.setMeta('estimate_target', 30000000); // the Estimator: when is there NT\$300,000?
 
   await store.addRule('income', 4800000, c['income:Salary'], 'Salary', 'month', 1, ymd(2026, 1, 5));
   await store.addRule('expense', 1600000, c['expense:Housing'], 'Rent', 'month', 1, ymd(2026, 1, 1));

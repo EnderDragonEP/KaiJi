@@ -55,9 +55,10 @@ String plural(int n, String one, String many) {
 
 /// Caption, value and a note.
 class StatTile extends StatelessWidget {
-  const StatTile({super.key, required this.caption, required this.value, this.note = '', this.color});
+  const StatTile({super.key, required this.caption, required this.value, this.note = '', this.color, this.noteLines = 2});
   final String caption, value, note;
   final Color? color;
+  final int noteLines; // more where the note says something that mustn't be cut short
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +76,7 @@ class StatTile extends StatelessWidget {
           ),
           if (note.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Text(note, maxLines: 2, overflow: TextOverflow.ellipsis,
+            Text(note, maxLines: noteLines, overflow: TextOverflow.ellipsis,
                 style: text.bodySmall?.copyWith(color: tertiaryText(context))),
           ],
         ]),

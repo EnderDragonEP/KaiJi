@@ -14,7 +14,8 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 - 💰 **Left to spend** — Monthly and daily spending room after upcoming bills and savings.
 - 📅 **Look-ahead calendar** — Daily income, spending, and projected balances, flagged if below your minimum.
 - 🔁 **Repeating entries** — Schedule income or expenses daily, weekly, monthly, or yearly, with end dates or limits.
-- 📊 **Statistics** — Explore income, spending, and balances by category and date range; view entries and export CSV.
+- 📊 **Statistics** — Explore income, spending, and balances by category and date range, with a money-flow (Sankey) diagram; view entries and export CSV.
+- 🎯 **Estimator** — See when your balance will reach an amount, and try a purchase in installments against it before you make it.
 - 🧮 **Quick calculations** — Enter expressions like `120+35`, `3*45`, `1.5k`, or `3萬`.
 - 📱 **Android companion** — Use the same pages and database; backups work across PC and Android.
 - 🔄 **Optional device sync** — Sync through your network’s PostgreSQL server; each device works offline.
@@ -49,7 +50,7 @@ The screenshots are in dark mode; Kaiji follows your light or dark setting, or y
    - your **monthly pay** and its day (optional);
    - a **savings goal** per month (optional).
 
-   Everything can be changed later in **Settings**, and **Run setup again** at the bottom of Settings opens the setup again.
+   Everything can be changed later in **Settings** (on the phone, the gear at the top of a page), and **Run setup again** at the bottom of Settings opens the setup again.
 3. Add what repeats on the **Repeating** page: rent, bills, subscriptions, installments. They appear on every date they fall on, so the calendar can look ahead.
 4. Add your spending as it happens: **Add expense** on Today (**Ctrl+N** anywhere on the PC, **+** on the phone).
 5. Check **Today** for what's left to spend this month. 🎉
@@ -80,6 +81,17 @@ On a date in the calendar (right-click, the **⋯** button, or a long-press on t
 - **Edit all dates**, **Skip this date**, **Stop after this date** and **Delete all dates**.
 
 Deletes and skips can be undone from the notice that appears. ↩️
+
+## Estimator
+
+The **Estimator** page answers "when will I have NT$300,000?". Type the amount, and Kaiji looks ahead day by day, up to 40 years:
+
+- **What's planned** counts as the calendar shows it: repeating entries on their dates, until they end, and entries dated ahead.
+- **Everyday spending** isn't planned, so Kaiji takes off your average: what your entries that don't repeat came to per month over the last 1, 3, 6 or 12 months, spread evenly over the days ahead. Type your own figure over it to see what spending less, or more, would do.
+
+The answer is the first day your balance reaches the amount. Between pay day and the rent it can drop below again; Kaiji then also says from which day it stays above. The amount and the figure you typed are kept with your data, so they're in your backups and on your other devices.
+
+**Installments**, on the same page, tries a purchase before you make it. The price, a down payment, the number of monthly payments and the yearly interest (0 for interest-free installments) give each payment, the total and the interest. Kaiji then shows the lowest your balance gets while you're paying, in red when that's below your minimum, and how much later you'd reach your amount. **Add as repeating entry** opens the entry form filled in, ending after that many times. A payment is rounded up to a whole unit of your currency, so the total can come to a little more than the price.
 
 ## Sync between your PC and phone
 
@@ -286,7 +298,7 @@ python -m unittest discover Kaiji.Windows\tests     # Kaiji for Windows
 cd Kaiji.Mobile; flutter test                        # Kaiji for Android
 ```
 
-They cover the money logic (repeating dates, balances, left to spend, amounts), the database, the screens of the phone app, and sync between two devices. The sync tests run against an in-memory stand-in for the server, and against a real PostgreSQL too when `KAIJI_TEST_PG` names a database made for testing (everything in its `kaiji` schema is deleted). For example, a throwaway one in Docker:
+They cover the money logic (repeating dates, balances, left to spend, the Estimator's forecast and installments, amounts), the database, the screens of the phone app, and sync between two devices. The sync tests run against an in-memory stand-in for the server, and against a real PostgreSQL too when `KAIJI_TEST_PG` names a database made for testing (everything in its `kaiji` schema is deleted). For example, a throwaway one in Docker:
 
 ```powershell
 docker run -d --rm --name kaiji-pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17
@@ -301,14 +313,15 @@ Kaiji.Windows/            Kaiji for Windows (Python, PySide6-Fluent-Widgets)
   kaiji_app/
     app.py                the controller that owns the data, and main()
     main_window.py        the window, navigation, and the entry actions (edit, skip, delete with undo)
-    page_*.py             the pages: Today, Calendar, Statistics, Repeating, Settings
+    page_*.py             the pages: Today, Calendar, Statistics, Repeating, Estimator, Settings
     ledger.py             the money logic: repeating dates, daily balances, the month plan, totals
+    estimate.py           looking further ahead: the forecast, when an amount is reached, installments
     store.py              the SQLite database
     sync.py               sync through PostgreSQL (credentials.py keeps the password)
     money.py              amounts: parsing (with arithmetic) and formatting
     fluent.py             theme, accent and colors, and what QFluentWidgets doesn't have
     charts.py             the charts; also entry_list.py, dialogs.py, config.py, icons.py
-  tests/                  test_ledger.py, test_sync.py
+  tests/                  test_ledger.py, test_estimate.py, test_sync.py
   tools/                  make_ico.py (the exe icon), make_screenshots.py (the PC's pictures in this README)
 Kaiji.Mobile/             Kaiji for Android (Flutter): the same logic in Dart, file for file
 build.ps1                 builds the exe and the APK

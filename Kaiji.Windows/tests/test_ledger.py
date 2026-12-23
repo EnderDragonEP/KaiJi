@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from kaiji_app import money, store as store_module  # noqa: E402
 from kaiji_app.ledger import (  # noqa: E402
-    Ledger, date_number, describe_end, describe_rule, last_date, next_date, occurrences, per_month,
-    times_before, totals_by_category, totals_by_month,
+    Ledger, date_number, describe_end, describe_rule, last_date, money_flow, next_date,
+    occurrences, per_month, times_before, totals_by_category, totals_by_month,
 )
 from kaiji_app.store import Plan, Rule, Store  # noqa: E402
 
@@ -205,6 +205,23 @@ class Balances(unittest.TestCase):
         self.assertEqual(totals_by_month(items, D(2026, 9, 15), D(2026, 10, 31)),
                          [(D(2026, 9, 1), 5_000_000, 1_500_000),
                           (D(2026, 10, 1), 5_000_000, 2_350_000)])
+
+    def test_money_flow(self):
+        self.scenario()
+        october = self.ledger.items(D(2026, 10, 1), D(2026, 10, 31))
+        self.assertEqual(money_flow(october),
+                         ([(self.salary, 5_000_000)],
+                          [(self.rent, 1_500_000), (self.food, 850_000), ("saved", 2_650_000)]))
+        # more went out than came in: the rest came out of the balance
+        self.assertEqual(money_flow(self.ledger.items(D(2026, 10, 1), D(2026, 10, 4))),
+                         ([("balance", 1_500_000)], [(self.rent, 1_500_000)]))
+        # more categories than fit: the smallest ones together
+        self.store.add_entry(D(2026, 10, 2), "expense", 10_000, None, "Uncategorized")
+        self.store.add_entry(D(2026, 10, 2), "expense", 5_000, self.salary)
+        sources, uses = money_flow(self.ledger.items(D(2026, 10, 1), D(2026, 10, 31)), limit=2)
+        self.assertEqual(uses, [(self.rent, 1_500_000), ("other", 865_000), ("saved", 2_635_000)])
+        self.assertEqual(sum(t for _, t in sources), sum(t for _, t in uses))
+        self.assertEqual(money_flow([]), ([], []))
 
     def test_skip_and_categories(self):
         self.scenario()

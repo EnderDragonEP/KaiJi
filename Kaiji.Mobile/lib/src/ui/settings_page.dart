@@ -42,6 +42,20 @@ Future<void> checkForUpdates({bool asked = false, Future<Release?> Function() as
 Future<void> openWelcome(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const WelcomePage()));
 
+/// Settings, over the page it was opened from: the navigation bar has room for five, and this is
+/// the one that's needed least often. It can be pulled down to sync like the others.
+Future<void> openSettings(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => const Scaffold(body: SafeArea(top: false, child: SyncRefresh(child: SettingsPage())))));
+
+/// The gear in a page's app bar.
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+      icon: const Icon(Icons.settings_outlined), tooltip: 'Settings', onPressed: () => openSettings(context));
+}
+
 /// An amount from a dialog: null if cancelled, (true, null) if cleared.
 Future<(bool, int?)?> askAmount(BuildContext context, String title,
     {int? initial, bool allowNegative = false, String? note}) {

@@ -1,4 +1,5 @@
 /// The app: its theme, the first-run setup, and the five pages behind the navigation bar.
+/// Settings isn't one of them: it opens from the gear in their app bars.
 library;
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../app_state.dart';
 import '../dates.dart';
 import 'actions.dart';
 import 'calendar_page.dart';
+import 'estimator_page.dart';
 import 'look.dart';
 import 'repeating_page.dart';
 import 'settings_page.dart';
@@ -86,14 +88,17 @@ class _HomeShellState extends State<HomeShell> {
             CalendarPage(day: day, onDay: (d) => setState(() => day = d)),
             const StatsPage(),
             const RepeatingPage(),
-            const SettingsPage(),
+            const EstimatorPage(),
           ])
             SyncRefresh(child: p),
         ]),
         floatingActionButton: add,
         bottomNavigationBar: NavigationBar(
           selectedIndex: page,
-          onDestinationSelected: (i) => setState(() => page = i),
+          onDestinationSelected: (i) {
+            FocusManager.instance.primaryFocus?.unfocus(); // a box left on the page: what's in it is kept
+            setState(() => page = i);
+          },
           destinations: const [
             NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Today'),
             NavigationDestination(
@@ -101,7 +106,8 @@ class _HomeShellState extends State<HomeShell> {
             NavigationDestination(
                 icon: Icon(Icons.insert_chart_outlined), selectedIcon: Icon(Icons.insert_chart), label: 'Statistics'),
             NavigationDestination(icon: Icon(Icons.event_repeat_outlined), selectedIcon: Icon(Icons.event_repeat), label: 'Repeating'),
-            NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
+            NavigationDestination(
+                icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: 'Estimator'),
           ],
         ),
       ),

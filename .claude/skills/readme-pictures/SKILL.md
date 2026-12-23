@@ -13,12 +13,13 @@ Every screenshot in the README is made by code, from the real app: none is taken
 | `.asset/screenshot-calendar.png` | scene `calendar` | October 2026 with the 28th selected: the laptop's installment ("5 of 12") and three entries |
 | `.asset/screenshot-statistics.png` | scene `statistics` | This month: the eight cards, spending and income by category |
 | `.asset/screenshot-repeating.png` | scene `repeating` | the three cards and the six repeating entries |
+| `.asset/screenshot-estimator.png` | scene `estimator` | the Estimator: when NT$300,000 is reached, the four cards, the balance chart with the target line |
 | `.asset/screenshot-phone-today.png` | `Kaiji.Mobile/tools/screenshots.dart`, page `Today` | Today on the phone |
 | `.asset/screenshot-phone-calendar.png` | page `Calendar` | October 2026 with today, the 30th, selected |
 | `.asset/screenshot-phone-statistics.png` | page `Statistics` | This month |
 | `.asset/banner.png` | nothing in the repository | the icon, the name and the tagline |
 
-All seven screenshots show one made-up household on one day, 2026-10-30, in dark mode and in Kaiji's own green. The household is written twice, line for line: `Kaiji.Mobile/test/sample.dart` (the phone's pictures, and the widget tests) and `sample()` in `make_screenshots.py`.
+All eight screenshots show one made-up household on one day, 2026-10-30, in dark mode and in Kaiji's own green. The household is written twice, line for line: `Kaiji.Mobile/test/sample.dart` (the phone's pictures, and the widget tests) and `sample()` in `make_screenshots.py`.
 
 Neither tool needs a phone or an emulator, opens a window, or reads the Kaiji data of the PC it runs on. The top of each file says how it does that. The PC's tool needs PySide6 and PySide6-Fluent-Widgets, as the app does; the phone's needs Flutter.
 
@@ -26,9 +27,9 @@ The banner was drawn once, by a script that was not kept. If the icon (`Kaiji.Wi
 
 ## When
 
-- **A change to what a picture shows**: a page's layout, a card, a chart, a calendar tile, the navigation, an icon, a color, or a piece of text, on Today, Calendar, Statistics or Repeating on the PC, or on Today, Calendar or Statistics on the phone. Retake the pictures of the pages the change is on, in the same piece of work as the change.
+- **A change to what a picture shows**: a page's layout, a card, a chart, a calendar tile, the navigation, an icon, a color, or a piece of text, on Today, Calendar, Statistics, Repeating or Estimator on the PC, or on Today, Calendar or Statistics on the phone. Retake the pictures of the pages the change is on, in the same piece of work as the change.
 - **A change to how the money is worked out**, when it changes a number the pictures show.
-- **A change to the household**: both copies of it, and then all seven pictures.
+- **A change to the household**: both copies of it, and then all eight pictures.
 - **A change to a tool**: retake all of that tool's, to see that they come out as before.
 
 A change that no picture shows (Settings, a dialog, sync, a test) needs none. Nor does a release: no picture shows the version.
@@ -50,7 +51,7 @@ The first takes a quarter of a minute, the second half a minute. `--only today c
 
 **The phone's pictures are the same on every PC**: Flutter draws them itself, with its own fonts. What `compare.py` says of them can be taken as it is.
 
-**The PC's are the same only on one PC.** Windows draws their text, and a PC with another PySide6, or with other text settings of its own, draws it a hair differently: a pixel wider here, an edge lighter there. Compared with pictures from another PC, all four then come out "changed", all over (in a box like `(5, 19, 1284, 880)`), whatever the change was. When that is what `compare.py` says, compare instead with what this PC makes of the commit before the change:
+**The PC's are the same only on one PC.** Windows draws their text, and a PC with another PySide6, or with other text settings of its own, draws it a hair differently: a pixel wider here, an edge lighter there. Compared with pictures from another PC, all five then come out "changed", all over (in a box like `(5, 19, 1284, 880)`), whatever the change was. When that is what `compare.py` says, compare instead with what this PC makes of the commit before the change:
 
 ```powershell
 git worktree add <scratch>\base HEAD          # or the commit before the change, once it is committed

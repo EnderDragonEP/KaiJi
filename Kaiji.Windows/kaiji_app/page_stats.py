@@ -1,5 +1,6 @@
-"""Statistics: totals, where the money went and came from, spending per day and month, and the
-balance over a date range - with every entry in a table (and CSV)."""
+"""Statistics: totals, the money's flow from its sources to where it went, both by category,
+spending per day and month, and the balance over a date range - with every entry in a table (and
+CSV)."""
 import csv
 import datetime as dt
 
@@ -13,18 +14,21 @@ from qfluentwidgets import (
 )
 
 from . import fluent, money
-from .charts import BalanceChart, BarList, ColumnChart
+from .charts import BalanceChart, BarList, ColumnChart, FlowChart
 from .entry_list import describe_item
 from .fluent import Page, StatCard, category_icon, header_card
 from .ledger import (
     MONTHS, MONTHS_SHORT, WEEKDAY_SHORT, add_months, describe_rule, fmt_date, fmt_short,
-    month_bounds, totals_by_category, totals_by_month,
+    money_flow, month_bounds, totals_by_category, totals_by_month,
 )
 
 RANGES = ["This month", "Last month", "Last 3 months", "Last 6 months", "This year",
           "Last 12 months", "Custom"]
 HEADERS = ["Date", "Day", "Category", "Note", "Amount", "Repeats"]
 DAILY_LIMIT = 93                   # longer ranges show months only
+FLOW_LIMIT = 8                     # categories a side of the money flow shows before "Other"
+# what money_flow() adds to the categories, by name
+FLOW_NAMES = {"saved": "Saved", "balance": "From your balance", "other": "Other categories"}
 ROW_HEIGHT = 38
 
 
@@ -72,6 +76,9 @@ class StatisticsPage(Page):
         for i, tile in enumerate(self.tiles.values()):
             tiles.addWidget(tile, i // 4, i % 4)
         self.vbox.addLayout(tiles)
+
+        self.flow = FlowChart("Nothing in this period.")
+        self.vbox.addWidget(header_card("Money flow", self.flow)[0])
 
         self.spending = BarList("No expenses in this period.")
         self.earning = BarList("No income in this period.")
@@ -173,6 +180,16 @@ class StatisticsPage(Page):
                 out.append((category_icon(c.icon), c.name, total, count))
             return out
 
+        def flow(side, kind):
+            """money_flow()'s (key, cents) as the chart's (name, cents, color key)."""
+            return [(FLOW_NAMES[key] if isinstance(key, str) else app.category(key).name, cents,
+                     "balance" if key in ("saved", "balance") else kind) for key, cents in side]
+
+        sources, uses = money_flow(items, FLOW_LIMIT)
+        # the middle is the income, or the spending when the balance paid for a part of it
+        short = any(key == "balance" for key, _ in sources)
+        self.flow.set_data(flow(sources, "income"), flow(uses, "expense"),
+                           "Spending" if short else "Income")
         self.spending.set_data(rows("expense"), "expense", "spending")
         self.earning.set_data(rows("income"), "income", "income")
 

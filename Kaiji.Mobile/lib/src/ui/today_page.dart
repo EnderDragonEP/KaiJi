@@ -105,11 +105,11 @@ class TodayPage extends StatelessWidget {
       SliverAppBar.large(
         title: const Text('Today'),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Text('${weekdaysShort[now.weekday - 1]} · ${fmtDate(now)}',
-                style: text.bodyMedium?.copyWith(color: secondaryText(context))),
-          ),
+          Text('${weekdaysShort[now.weekday - 1]} · ${fmtDate(now)}',
+              style: text.bodyMedium?.copyWith(color: secondaryText(context))),
+          const SizedBox(width: 4),
+          const SettingsButton(),
+          const SizedBox(width: 4),
         ],
       ),
       SliverPadding(

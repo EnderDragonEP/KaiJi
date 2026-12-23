@@ -278,6 +278,10 @@ class Store:
             "FROM entries WHERE day <= ?"
         return self.db.execute(q, (_text(end),)).fetchone()[0]
 
+    def first_entry_day(self):
+        """The day of the earliest entry (repeating ones aside), or None."""
+        return _day(self.db.execute("SELECT MIN(day) FROM entries").fetchone()[0])
+
     def first_day(self):
         q = "SELECT MIN(d) FROM (SELECT MIN(day) AS d FROM entries UNION ALL " \
             "SELECT MIN(start) FROM rules)"

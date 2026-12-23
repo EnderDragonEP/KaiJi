@@ -103,6 +103,47 @@ void main() {
     ]);
   });
 
+  test('what the Estimator was left with is kept with the data, and written only when it changes', () async {
+    // seq of each estimate key in sync's list of changes: a new one each time the key is written
+    Future<Map<String, int>> written() async => {
+          for (final r in await state.store.db
+              .rawQuery("SELECT uid, seq FROM sync_changes WHERE tbl = 'meta' AND uid LIKE 'estimate_%'"))
+            r['uid'] as String: r['seq'] as int,
+        };
+    var told = 0;
+    state.addListener(() => told++);
+
+    expect(state.estimate, (null, null, 3));
+    await state.setEstimate(null, null, 3);
+    expect(told, 0);
+    expect(await written(), isEmpty);
+
+    await state.setEstimate(30000000, null, 3);
+    expect(state.estimate, (30000000, null, 3));
+    expect(told, 1);
+    expect((await written()).keys, ['estimate_target']); // the months were 3 already
+
+    await state.setEstimate(30000000, -500000, 6);
+    expect(state.estimate, (30000000, -500000, 6));
+    final before = await written();
+    await state.setEstimate(30000000, -500000, 6);
+    expect(told, 2);
+    expect(await written(), before);
+    await state.setEstimate(30000000, -500000, 12);
+    final after = await written();
+    expect(after['estimate_target'], before['estimate_target']);
+    expect(after['estimate_months'], greaterThan(before['estimate_months']!));
+
+    // loaded again from the database, as after a restart or a sync round
+    final again = await KaijiState.open(state.store);
+    expect(again.estimate, (30000000, -500000, 12));
+    expect(again.data.meta['estimate_spending'], '-500000');
+
+    await state.setEstimate(null, null, 12);
+    expect(state.estimate, (null, null, 12));
+    expect(state.data.meta['estimate_target'], '');
+  });
+
   test('the category used most lately is the one offered first', () async {
     final cats = state.kindCategories('expense');
     for (final (i, c) in [(0, cats[2]), (1, cats[2]), (2, cats[1])]) {

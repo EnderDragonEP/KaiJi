@@ -289,6 +289,30 @@ List<(int?, int, int)> totalsByCategory(Iterable<Item> items, String kind) {
   return out;
 }
 
+/// (sources, uses) for the money-flow diagram, each a list of (key, cents), both adding up to the
+/// same total. Sources: income by category id, largest first, then ('balance', ...) for what the
+/// expenses took beyond the income. Uses: expenses by category id, largest first, then
+/// ('saved', ...) for the income that wasn't spent. A side with more than [limit] categories
+/// keeps the largest and sums the rest as ('other', ...).
+(List<(Object?, int)>, List<(Object?, int)>) moneyFlow(Iterable<Item> items, [int limit = 8]) {
+  (List<(Object?, int)>, int) side(String kind) {
+    var rows = <(Object?, int)>[for (final (c, t, _) in totalsByCategory(items, kind)) (c, t)];
+    if (rows.length > limit) {
+      rows = [...rows.take(limit - 1), ('other', rows.skip(limit - 1).fold(0, (s, r) => s + r.$2))];
+    }
+    return (rows, rows.fold(0, (s, r) => s + r.$2));
+  }
+
+  final (sources, income) = side('income');
+  final (uses, expense) = side('expense');
+  if (expense > income) {
+    sources.add(('balance', expense - income));
+  } else if (income > expense) {
+    uses.add(('saved', income - expense));
+  }
+  return (sources, uses);
+}
+
 /// (first day of the month, income, expense) for every month touching [start, end].
 List<(DateTime, int, int)> totalsByMonth(Iterable<Item> items, DateTime start, DateTime end) {
   final sums = <DateTime, List<int>>{};

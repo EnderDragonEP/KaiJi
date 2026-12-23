@@ -86,13 +86,15 @@ const defaultCategories = [
 /// Everything in the database, loaded at once: a household's entries fit in memory easily, and
 /// the screens then compute synchronously.
 class KaijiData {
-  const KaijiData(this.categories, this.entries, this.rules, this.plan, this.currency, this.decimals);
+  const KaijiData(this.categories, this.entries, this.rules, this.plan, this.currency, this.decimals,
+      [this.meta = const {}]);
   final List<Category> categories;
   final List<Entry> entries;
   final List<Rule> rules;
   final Plan plan;
   final String currency;
   final int decimals;
+  final Map<String, String?> meta; // every key in the meta table, the plan's and currency's too
 }
 
 String _now() => DateTime.now().toIso8601String().substring(0, 19);
@@ -174,12 +176,17 @@ class Store {
       ),
       meta['currency'] ?? '\$',
       meta['decimals'] == '0' ? 0 : 2,
+      meta,
     );
   }
 
   // ---- meta
   Future<void> _setMeta(DatabaseExecutor t, String key, Object value) =>
       t.insert('meta', {'key': key, 'value': '$value'}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  /// One value kept with the data, as the plan and the currency are: it's in backups and goes to
+  /// the other devices.
+  Future<void> setMeta(String key, Object value) => _setMeta(db, key, value);
 
   Future<void> setPlan(Plan p) => db.transaction((t) async {
         await _setMeta(t, 'start_balance', p.startBalance);
