@@ -3,6 +3,24 @@
 All notable changes to KaiJi are listed here, newest first. KaiJi for Android joined in 1.1.0; since then, it and KaiJi for Windows share one version number. Up to 1.1.0 the name was written Kaiji 花錢, as the entries of those versions still do.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-24
+
+### Added
+
+- **Estimator**, a new page on the PC and the phone. Type an amount, and KaiJi says on which day your balance reaches it. It carries your repeating and future-dated entries forward, up to 40 years, and takes off what you usually spend from day to day: your average over the last 1, 3, 6 or 12 months, or a figure you type instead. When the balance drops below the amount again between pay day and the rent, it also says from which day it stays above. Four cards show the balance now, what the repeating entries leave per month, the everyday spending and the balance in a year, and a chart draws the balance ahead with the amount as a line across it. The amount is kept with your data, so it syncs and is in your backups.
+- **Installments**, on the same page, tries a purchase before you make it. The price, a down payment, the number of monthly payments and the yearly interest (0 for interest-free) give each payment, the total and the interest. KaiJi then holds the purchase against your own balance: the lowest it gets while you're paying, with a warning when that is below your minimum, and how much later you reach your amount. **Add as repeating entry…** opens the entry form filled in.
+- **Money flow** on Statistics, on the PC and the phone: a diagram of where the money of the chosen range went, from each income category to each spending category and to **Saved**, or out of **From your balance** when more went out than came in. Point at a band on the PC, or tap one on the phone, for its amount and share.
+
+### Changed
+
+- **The name is KaiJi**, where it was Kaiji 花錢. Where Chinese is read, the titles say **KaiJi 開吉**: on a device that has Chinese among its languages, or whose region is Taiwan, China, Hong Kong, Macao or Singapore. Under the phone's icon, Android goes by the phone's first language alone. The icon's character is now 開. Nothing about your data changes, and `Kaiji.exe`, its folder and `%APPDATA%\Kaiji` keep their names; a backup you make is now called "KaiJi backup".
+- **On the phone, Settings opens from the gear** at the top of Today, Statistics, Repeating and the Estimator. The Estimator has its place in the navigation bar.
+- **The balance charts** no longer leave room below zero when the balance never goes there, so the lowest point ahead gets its label more often, and the dates along the bottom show the year on ranges longer than a year.
+
+### Fixed
+
+- The PC and the phone could round a per-month average differently by one, and list categories with the same total in a different order. They now agree.
+
 ## [1.1.0] - 2026-10-31
 
 ### Added
@@ -42,5 +60,6 @@ The first version, for Windows 10 and 11.
 - **Backup and restore**, plus a copy Kaiji keeps for each of the last 10 days it was used.
 - Categories to add, rename, reorder and delete; a currency of your choice; light and dark mode; and your Windows accent color.
 
+[1.2.0]: https://github.com/EnderDragonEP/KaiJi/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/EnderDragonEP/KaiJi/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/EnderDragonEP/KaiJi/releases/tag/v1.0.0

@@ -10,7 +10,7 @@ from . import name
 
 APP_NAME = "Kaiji"                    # the data folder and the taskbar button's id; it isn't shown
 APP_TITLE = name.title(*name.device())  # "KaiJi", or "KaiJi 開吉" where Chinese is read
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 REPO = "EnderDragonEP/KaiJi"          # on GitHub: where updates.py looks for new versions
 REPO_URL = f"https://github.com/{REPO}"
 # GPL-3.0 for the app, plus the bundled components and their licenses
