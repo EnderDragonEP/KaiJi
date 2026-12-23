@@ -375,9 +375,9 @@ class Store:
                 names = {r[0] for r in source.execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table'")}
             except sqlite3.DatabaseError as e:
-                raise ValueError("This file isn't a Kaiji backup.") from e
+                raise ValueError("This file isn't a KaiJi backup.") from e
             if not TABLES <= names:
-                raise ValueError("This file isn't a Kaiji backup.")
+                raise ValueError("This file isn't a KaiJi backup.")
             source.backup(self.db)
         finally:
             source.close()

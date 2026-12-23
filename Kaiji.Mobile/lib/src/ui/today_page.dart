@@ -34,7 +34,7 @@ class TodayPage extends StatelessWidget {
       notice = NoticeCard(
         icon: Icons.account_balance_wallet_outlined,
         title: 'Add your current balance',
-        text: "Kaiji works out every day's balance from it, so the calendar can show what you'll have on any day.",
+        text: "KaiJi works out every day's balance from it, so the calendar can show what you'll have on any day.",
         action: 'Set up',
         onAction: () => openWelcome(context),
       );
@@ -68,7 +68,7 @@ class TodayPage extends StatelessWidget {
     Color? bigColor;
     if (plan.income == 0 && plan.expense == 0 && left == 0) {
       (eyebrow, big, sub) = ('Left to spend in $month', money.fmt(0),
-          'Add what comes in and goes out this month, and Kaiji works out what you can spend');
+          'Add what comes in and goes out this month, and KaiJi works out what you can spend');
     } else if (left > 0) {
       eyebrow = 'Left to spend in $month';
       big = money.fmt(left);

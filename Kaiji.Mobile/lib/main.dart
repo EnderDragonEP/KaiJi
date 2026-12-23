@@ -1,4 +1,4 @@
-/// Kaiji 花錢 on Android: the desktop app's monthly spending tracker, keeping the same kaiji.db so
+/// KaiJi 開吉 on Android: the desktop app's monthly spending tracker, keeping the same kaiji.db so
 /// a backup opens on either.
 library;
 

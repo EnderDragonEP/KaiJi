@@ -91,7 +91,7 @@ SyncError _error(Object e, String host) {
     }
     if (code.startsWith('28')) return SyncError('denied', "The server didn't accept the user name and password.", text);
     if (code == '3D000') return SyncError('denied', "That database isn't on the server.", text);
-    if (code == '42501') return SyncError('denied', "This user can't make Kaiji's tables in that database.", text);
+    if (code == '42501') return SyncError('denied', "This user can't make KaiJi's tables in that database.", text);
     if (code.startsWith('57') || code.startsWith('08')) return SyncError('offline', "Can't reach $host.", text);
     return SyncError('failed', text);
   }
@@ -163,7 +163,7 @@ class Remote {
         }
         final version = await s.execute("SELECT value FROM kaiji.info WHERE key = 'schema_version'");
         if (int.parse(version.first.first as String) > schemaVersion) {
-          throw const SyncError('newer', 'A newer Kaiji set up the server: update this one to sync.');
+          throw const SyncError('newer', 'A newer KaiJi set up the server: update this one to sync.');
         }
         final found = await s.execute(
             'SELECT ${[for (final t in columns.keys) 'EXISTS (SELECT 1 FROM kaiji.$t WHERE NOT deleted)'].join(' OR ')}');

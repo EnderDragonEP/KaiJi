@@ -99,10 +99,10 @@ class MainWindow(FluentWindow):
                           "GitHub can't be reached right now. Try again later.")
         elif result and updates.newer(result[0]):
             version, page = result
-            self.notice("info", f"Kaiji {version} is out", f"Current: {APP_VERSION}", -1,
+            self.notice("info", f"KaiJi {version} is out", f"Current: {APP_VERSION}", -1,
                         "Download", lambda: QDesktopServices.openUrl(QUrl(page)))
         elif asked:
-            self.tell("success", "Kaiji is up to date", f"Version {APP_VERSION} is the latest.")
+            self.tell("success", "KaiJi is up to date", f"Version {APP_VERSION} is the latest.")
 
     def show_page(self, key):
         page = self.pages[key]

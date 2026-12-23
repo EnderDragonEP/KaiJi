@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../dates.dart';
+import '../name.dart';
 import 'actions.dart';
 import 'calendar_page.dart';
 import 'estimator_page.dart';
@@ -16,19 +17,49 @@ import 'stats_page.dart';
 import 'today_page.dart';
 import 'widgets.dart';
 
-class KaijiApp extends StatelessWidget {
+class KaijiApp extends StatefulWidget {
   const KaijiApp({super.key, required this.state});
   final KaijiState state;
 
   @override
-  Widget build(BuildContext context) => KaijiScope(
+  State<KaijiApp> createState() => _KaijiAppState();
+}
+
+class _KaijiAppState extends State<KaijiApp> with WidgetsBindingObserver {
+  late String title = _title();
+
+  /// The name for the languages the phone has now.
+  static String _title() =>
+      appTitle(WidgetsBinding.instance.platformDispatcher.locales.map((locale) => locale.toLanguageTag()));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => setState(() => title = _title());
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    return AppTitle(
+      title: title,
+      child: KaijiScope(
         state: state,
         child: ListenableBuilder(
           listenable: state,
           builder: (context, _) {
             final seed = state.wallpaperColors ? state.wallpaper ?? kaijiGreen : kaijiGreen;
             return MaterialApp(
-              title: 'Kaiji 花錢',
+              title: title, // the name in the list of recent apps
               debugShowCheckedModeBanner: false,
               scaffoldMessengerKey: messengerKey,
               themeMode: state.themeMode,
@@ -38,7 +69,9 @@ class KaijiApp extends StatelessWidget {
             );
           },
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// The setup the first time, the pages after.

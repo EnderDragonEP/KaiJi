@@ -85,7 +85,7 @@ def _error(e, host):
     if state == "3D000" or ("database" in low and "does not exist" in low):
         return SyncError("denied", "That database isn't on the server.", first)
     if state == "42501" or "permission denied" in low:
-        return SyncError("denied", "This user can't make Kaiji's tables in that database.", first)
+        return SyncError("denied", "This user can't make KaiJi's tables in that database.", first)
     if "ssl" in low and "not support" in low:
         return SyncError("denied", "The server doesn't take encrypted connections: turn off "
                          "“Encrypted connection”, or set up TLS on the server.", first)
@@ -141,7 +141,7 @@ class Remote:
                     c.execute(statement)
             version = c.execute("SELECT value FROM kaiji.info WHERE key = 'schema_version'")
             if int(version.fetchone()[0]) > SCHEMA_VERSION:
-                raise SyncError("newer", "A newer Kaiji set up the server: update this one to sync.")
+                raise SyncError("newer", "A newer KaiJi set up the server: update this one to sync.")
             found = c.execute("SELECT " + " OR ".join(
                 f"EXISTS (SELECT 1 FROM kaiji.{t} WHERE NOT deleted)" for t in COLUMNS))
             return not found.fetchone()[0]

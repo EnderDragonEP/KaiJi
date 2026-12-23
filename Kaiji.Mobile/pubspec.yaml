@@ -1,5 +1,5 @@
 name: kaiji
-description: "Kaiji 花錢 - a monthly spending tracker with a calendar that looks ahead"
+description: "KaiJi 開吉 - a monthly spending tracker with a calendar that looks ahead"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

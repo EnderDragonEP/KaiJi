@@ -169,7 +169,7 @@ class TodayPage(Page):
         below = "your minimum of " + money.fmt(floor) if floor else "zero"
         if settings_plan.start_date is None:
             self._show_bar("info", "Add your current balance",
-                           "Kaiji works out every day's balance from it, so the calendar can show "
+                           "KaiJi works out every day's balance from it, so the calendar can show "
                            "what you'll have on any day.", "Set up", self.window.welcome)
         elif min(low, now.balance) < floor:
             day, value = (low_day, low) if low < now.balance else (today, now.balance)
@@ -195,7 +195,7 @@ class TodayPage(Page):
         if not plan.income and not plan.expense and left == 0:
             self.eyebrow.setText(f"Left to spend in {month}")
             self.big.setText(money.fmt(0))
-            self.sub.setText("Add what comes in and goes out this month, and Kaiji works out what "
+            self.sub.setText("Add what comes in and goes out this month, and KaiJi works out what "
                              "you can spend")
         elif left > 0:
             self.eyebrow.setText(f"Left to spend in {month}")

@@ -16,6 +16,7 @@ from qfluentwidgets import (
 )
 
 from . import money, sync
+from .config import APP_TITLE
 from .fluent import AmountEdit, category_icon, literal, secondary, tertiary, tone
 from .ledger import FREQ_UNITS, add_months, describe_rule, fmt_date, last_date, month_bounds
 from .store import Rule
@@ -360,8 +361,8 @@ class WelcomeDialog(MessageBoxBase):
         self.salary = next((r for r in app.ledger.rules if r.kind == "income" and r.freq == "month"
                             and r.note == "Salary" and (last_date(r) or today) >= today), None)
         self.now = app.ledger.days(today, today)[today]
-        title = SubtitleLabel("Welcome to Kaiji 花錢")
-        text = BodyLabel("A few numbers so Kaiji can tell you how much you can spend. All of "
+        title = SubtitleLabel(f"Welcome to {APP_TITLE}")
+        text = BodyLabel("A few numbers so KaiJi can tell you how much you can spend. All of "
                          "them can be changed later in Settings.")
         text.setWordWrap(True)
         self.viewLayout.addWidget(title)
@@ -415,7 +416,7 @@ class WelcomeDialog(MessageBoxBase):
         pay_row.addStretch(1)
         rows = [("Currency", currency_row),
                 ("Money you have today", self.balance),
-                ("", tertiary(CaptionLabel("All your accounts together; Kaiji works out the balance "
+                ("", tertiary(CaptionLabel("All your accounts together; KaiJi works out the balance "
                                            "of every day from here."))),
                 ("Monthly pay", pay_row),
                 ("Savings goal per month", self.goal)]
@@ -546,7 +547,7 @@ class SyncDialog(MessageBoxBase):
     def __init__(self, window, settings, password=""):
         super().__init__(window)
         self.viewLayout.addWidget(SubtitleLabel("Sync with PostgreSQL"))
-        text = BodyLabel("Kaiji on this PC and on your phone can share their data through your "
+        text = BodyLabel("KaiJi on this PC and on your phone can share their data through your "
                          "PostgreSQL server. Each keeps its own copy and works without the server; "
                          "changes go across whenever it can be reached.")
         text.setWordWrap(True)
@@ -594,7 +595,7 @@ class SyncDialog(MessageBoxBase):
         self.problem.setWordWrap(True)
         self.problem.hide()
         self.viewLayout.addWidget(self.problem)
-        note = CaptionLabel("The password is kept in Windows Credential Manager, not in Kaiji's "
+        note = CaptionLabel("The password is kept in Windows Credential Manager, not in KaiJi's "
                             "files or backups.")
         note.setWordWrap(True)
         self.viewLayout.addWidget(tertiary(note))
@@ -649,8 +650,8 @@ class FirstSyncDialog(MessageBoxBase):
 
     def __init__(self, window, host):
         super().__init__(window)
-        self.viewLayout.addWidget(SubtitleLabel("Which data should Kaiji keep?"))
-        text = BodyLabel(f"{host} already has Kaiji data, and so does this PC. One of them "
+        self.viewLayout.addWidget(SubtitleLabel("Which data should KaiJi keep?"))
+        text = BodyLabel(f"{host} already has KaiJi data, and so does this PC. One of them "
                          "replaces the other, so they don't double up.")
         text.setWordWrap(True)
         self.viewLayout.addWidget(text)

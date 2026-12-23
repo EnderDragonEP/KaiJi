@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name under the icon. It is "KaiJi 開吉" where Chinese is read, as in the app
+         (lib/src/name.dart), as far as Android's resources can say so: the phone's language is
+         Chinese (values-zh for Simplified, values-b+zh+Hant for Traditional, values-b+yue for
+         Cantonese), or it is English of a Chinese-speaking region (values-en-rTW and the like).
+         values-en is there so that English of any other region gets this name, and not the one
+         of the nearest region that has its own. -->
+    <string name="app_name">KaiJi</string>
+</resources>

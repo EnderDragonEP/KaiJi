@@ -225,7 +225,7 @@ class _EstimatorPageState extends State<EstimatorPage> {
       bigColor = critical(context);
       sub = saving < 0
           ? 'At this pace your balance goes down by about ${fmt(-saving)} a month.'
-          : 'At this pace it takes longer than Kaiji looks ahead.';
+          : 'At this pace it takes longer than KaiJi looks ahead.';
     } else if (first == now) {
       (eyebrow, big, sub) = ('You have ${fmt(goal)}', 'Already there', 'Your balance is ${fmt(balance)} today.');
     } else {
@@ -234,7 +234,7 @@ class _EstimatorPageState extends State<EstimatorPage> {
     }
     var detail = '';
     if (first != null && steady == null) {
-      detail = "It drops below again after that, and doesn't stay above in the $estimateYears years Kaiji "
+      detail = "It drops below again after that, and doesn't stay above in the $estimateYears years KaiJi "
           'looks ahead.';
     } else if (first != null && steady != first) {
       detail = 'It drops below again after that, and stays above from ${fmtDate(steady!)} '
@@ -266,7 +266,7 @@ class _EstimatorPageState extends State<EstimatorPage> {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         sliver: SliverList.list(children: [
           Text(
-              'When will you have a certain amount? Kaiji carries your repeating entries forward and takes off '
+              'When will you have a certain amount? KaiJi carries your repeating entries forward and takes off '
               'what you usually spend from day to day.',
               style: text.bodyMedium?.copyWith(color: secondaryText(context))),
           const SizedBox(height: 12),

@@ -325,9 +325,9 @@ class Store {
         for (final r in await other.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"))
           r['name'] as String,
       };
-      if (!names.containsAll(tables)) throw const FormatException("This file isn't a Kaiji backup.");
+      if (!names.containsAll(tables)) throw const FormatException("This file isn't a KaiJi backup.");
     } on DatabaseException {
-      throw const FormatException("This file isn't a Kaiji backup.");
+      throw const FormatException("This file isn't a KaiJi backup.");
     } finally {
       await other.close();
     }

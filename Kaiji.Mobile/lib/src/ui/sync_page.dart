@@ -109,9 +109,9 @@ class _SyncPageState extends State<SyncPage> {
   Future<String?> _askWhich(BuildContext context, String host) => showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Which data should Kaiji keep?'),
+          title: const Text('Which data should KaiJi keep?'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('$host already has Kaiji data, and so does this phone. One of them replaces the other, so '
+            Text('$host already has KaiJi data, and so does this phone. One of them replaces the other, so '
                 "they don't double up."),
             const SizedBox(height: 8),
             ListTile(
@@ -135,7 +135,7 @@ class _SyncPageState extends State<SyncPage> {
 
   Future<void> _turnOff() async {
     if (await confirm(context, 'Turn off sync?',
-        'Kaiji on this phone keeps its data, and so does the server, but they no longer share changes. The '
+        'KaiJi on this phone keeps its data, and so does the server, but they no longer share changes. The '
             'saved password is removed.',
         yes: 'Turn off')) {
       await syncer.turnOff();
@@ -153,7 +153,7 @@ class _SyncPageState extends State<SyncPage> {
       body: ListenableBuilder(
         listenable: syncer,
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-          Text('Kaiji on your phone and on your PC can share their data through your PostgreSQL server. Each '
+          Text('KaiJi on your phone and on your PC can share their data through your PostgreSQL server. Each '
               'keeps its own copy and works without the server; changes go across whenever it can be reached.',
               style: text.bodyLarge),
           if (syncer.state != 'off') ...[
@@ -244,7 +244,7 @@ class _SyncPageState extends State<SyncPage> {
                 : Text(syncer.state == 'off' ? 'Connect' : 'Save and connect'),
           ),
           const SizedBox(height: 12),
-          Text("The password is kept in this phone's secure storage, not in Kaiji's backups. Sync works where the "
+          Text("The password is kept in this phone's secure storage, not in KaiJi's backups. Sync works where the "
               'server can be reached, such as your home Wi-Fi; changes made elsewhere wait and go up later.',
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ]),

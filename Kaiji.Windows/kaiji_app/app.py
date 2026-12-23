@@ -1,4 +1,4 @@
-"""Kaiji 花錢: the controller every page talks to (it owns the data and tells the pages when it
+"""KaiJi 開吉: the controller every page talks to (it owns the data and tells the pages when it
 changes), and main()."""
 import datetime as dt
 import os
@@ -281,7 +281,7 @@ def main():
     os.makedirs(APP_DIR, exist_ok=True)
     lock = QLockFile(LOCK_PATH)
     if not lock.tryLock(100):
-        QMessageBox.information(None, APP_TITLE, "Kaiji is already open.")
+        QMessageBox.information(None, APP_TITLE, "KaiJi is already open.")
         return 0
     store = Store(DB_PATH, money.locale_defaults())
     try:

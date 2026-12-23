@@ -25,6 +25,9 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
+    // in English, whatever languages the PC that runs the tests has
+    tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     SharedPreferences.setMockInitialValues({'welcomed': welcomed, if (dark) 'theme': 'dark'});
     final state = (await tester.runAsync(() async {
       final store = await Store.open(databaseFactoryFfiNoIsolate, '${dir.path}/kaiji.db', currency: ('NT\$', 0));
@@ -54,7 +57,7 @@ void main() {
 
   testWidgets('the first run asks for the balance and the pay, then shows Today', (tester) async {
     final state = await start(tester, welcomed: false);
-    expect(find.text('Welcome to Kaiji 花錢'), findsOneWidget);
+    expect(find.text('Welcome to KaiJi'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Money you have today'), '52,000');
     await tester.enterText(find.widgetWithText(TextField, 'Monthly pay'), '42000');
     await tester.tap(find.text('Get started'));
@@ -65,6 +68,38 @@ void main() {
     expect(state.ledger.days(today(), today()).single.balance, 5200000);
     final pay = state.data.rules.single;
     expect((pay.note, pay.amount, pay.freq), ('Salary', 4200000, 'month'));
+  });
+
+  testWidgets("the name has 開吉 when one of the phone's languages is Chinese", (tester) async {
+    await start(tester, welcomed: false);
+    String recentApps() => tester.widget<Title>(find.byType(Title)).title;
+    expect(find.text('Welcome to KaiJi'), findsOneWidget);
+    expect(recentApps(), 'KaiJi');
+
+    // Chinese added as a second language while the app is open
+    tester.platformDispatcher.localesTestValue = const [
+      Locale('en', 'US'),
+      Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'TW'),
+    ];
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to KaiJi 開吉'), findsOneWidget);
+    expect(recentApps(), 'KaiJi 開吉');
+
+    await tester.enterText(find.widgetWithText(TextField, 'Money you have today'), '52,000');
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    final about = find.widgetWithText(ListTile, 'KaiJi 開吉');
+    await tester.scrollUntilVisible(about, 300, scrollable: scrollOf(SettingsPage));
+    expect(find.descendant(of: about, matching: find.textContaining('Version $appVersion')), findsOneWidget);
+
+    // and taken away again, with Settings open: English in a country that isn't Chinese-speaking
+    tester.platformDispatcher.localesTestValue = const [Locale('en', 'GB')];
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'KaiJi'), findsOneWidget);
+    expect(about, findsNothing);
+    expect(recentApps(), 'KaiJi');
+    expect(tester.takeException(), isNull);
   });
 
   for (final dark in [false, true]) {
@@ -188,7 +223,7 @@ void main() {
     }
 
     await check(() async => Release('9.0.0', releasesPage), asked: false);
-    expect(find.text('Kaiji 9.0.0 is out (current: $appVersion)'), findsOneWidget);
+    expect(find.text('KaiJi 9.0.0 is out (current: $appVersion)'), findsOneWidget);
     expect(find.text('Download'), findsOneWidget);
     await check(() async => null);
     expect(find.textContaining('up to date'), findsOneWidget);
@@ -215,7 +250,7 @@ void main() {
     final state = await start(tester);
     expect(state.checkUpdates, isTrue); // on unless turned off
     await openSettings(tester);
-    final toggle = find.widgetWithText(SwitchListTile, 'Check for updates when Kaiji starts');
+    final toggle = find.widgetWithText(SwitchListTile, 'Check for updates when KaiJi starts');
     await tester.scrollUntilVisible(toggle, 300,
         scrollable: find.descendant(of: find.byType(SettingsPage), matching: find.byType(Scrollable)).first);
     await tester.pumpAndSettle();

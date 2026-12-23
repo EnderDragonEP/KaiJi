@@ -10,6 +10,7 @@ one page after the other opened in it. So that they come out the same another da
     one, for the phone's pictures and tests);
   - today is 2026-10-30, whatever the day is;
   - Kaiji is in dark mode, and in its own green instead of the PC's accent color;
+  - its title is the name in full, "KaiJi 開吉", whatever languages the PC has;
   - a pixel of the window is a pixel of the picture, whatever the display's scaling is, and
     text is smoothed in grays, whether or not the PC has ClearType on.
 
@@ -55,6 +56,13 @@ def hold_today():
             return cls(*TODAY)
 
     datetime.date = Day
+
+
+def hold_name():
+    """Makes the app's titles say its name in full, as they do where Chinese is read. To be called
+    before the rest of the app is imported: each file takes the title from config as it is then."""
+    from kaiji_app import config, name
+    config.APP_TITLE = name.CHINESE_NAME
 
 
 def sample(store):
@@ -113,13 +121,14 @@ def main():
                         help=f"take only these ({', '.join(SCENES)})")
     args = parser.parse_args()
 
-    # Before the app is imported: where it keeps its data, what day it is, and a display of
-    # 96 dpi without scaling, so that the pictures are the same size and type on any PC.
+    # Before the app is imported: where it keeps its data, what day it is, what it is called, and
+    # a display of 96 dpi without scaling, so that the pictures are the same size and type on any PC.
     data = tempfile.TemporaryDirectory(prefix="kaiji-pictures-")
     os.environ["APPDATA"] = data.name
     os.environ.update(QT_ENABLE_HIGHDPI_SCALING="0", QT_SCALE_FACTOR="1", QT_FONT_DPI="96")
     hold_today()
     sys.path.insert(0, os.path.join(ROOT, "Kaiji.Windows"))
+    hold_name()
 
     from PySide6.QtCore import QEventLoop, Qt, QTimer
     from PySide6.QtGui import QImage

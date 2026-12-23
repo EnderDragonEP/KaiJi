@@ -51,7 +51,7 @@ class EstimatorPage(Page):
         super().__init__("estimator", "Estimator")
         self.app, self.window = app, window
         intro = secondary(BodyLabel(
-            "When will you have a certain amount? Kaiji carries your repeating entries forward "
+            "When will you have a certain amount? KaiJi carries your repeating entries forward "
             "and takes off what you usually spend from day to day."))
         intro.setWordWrap(True)
         self.vbox.addWidget(intro)
@@ -323,7 +323,7 @@ class EstimatorPage(Page):
             eyebrow, big = f"You won't have {fmt(target)}", f"Not in {YEARS} years"
             tone(self.big, "critical")
             sub = (f"At this pace your balance goes down by about {fmt(-saving)} a month."
-                   if saving < 0 else "At this pace it takes longer than Kaiji looks ahead.")
+                   if saving < 0 else "At this pace it takes longer than KaiJi looks ahead.")
         elif first == today:
             eyebrow, big = f"You have {fmt(target)}", "Already there"
             sub = f"Your balance is {fmt(now)} today."
@@ -332,7 +332,7 @@ class EstimatorPage(Page):
             sub = f"A {WEEKDAY[first.weekday()]}, in {span_text(today, first)}."
         if first is not None and steady is None:
             detail = (f"It drops below again after that, and doesn't stay above in the {YEARS} "
-                      "years Kaiji looks ahead.")
+                      "years KaiJi looks ahead.")
         elif first is not None and steady != first:
             detail = (f"It drops below again after that, and stays above from {fmt_date(steady)} "
                       f"({span_text(today, steady)} from today).")

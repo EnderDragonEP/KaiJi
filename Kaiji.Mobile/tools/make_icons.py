@@ -16,7 +16,7 @@ DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 
 
 def foreground(size):
-    """花 alone on a 108dp adaptive-icon layer, of which launchers show the middle 72dp. White on
+    """開 alone on a 108dp adaptive-icon layer, of which launchers show the middle 72dp. White on
     clear, so it doubles as the monochrome layer that themed icons tint."""
     pm = QPixmap(size, size)
     pm.fill(Qt.transparent)
@@ -36,7 +36,7 @@ def save(pm, path):
 
 def main():
     QGuiApplication(sys.argv[:1])   # fonts need a GUI application
-    # Without the exe's font Qt quietly draws 花 in another one, and the phone's icon stops
+    # Without the exe's font Qt quietly draws 開 in another one, and the phone's icon stops
     # matching; QT_QPA_PLATFORM=offscreen, for one, doesn't see the Windows fonts it needs.
     if FONT not in QFontDatabase.families():
         sys.exit(f"{FONT} isn't available to Qt here: run this on Windows, without QT_QPA_PLATFORM")

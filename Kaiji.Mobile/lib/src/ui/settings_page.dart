@@ -29,10 +29,10 @@ Future<void> checkForUpdates({bool asked = false, Future<Release?> Function() as
   try {
     final release = await ask();
     if (release != null && isNewer(release.version)) {
-      showAction('Kaiji ${release.version} is out (current: $appVersion)', 'Download',
+      showAction('KaiJi ${release.version} is out (current: $appVersion)', 'Download',
           () => launchUrl(release.page, mode: LaunchMode.externalApplication));
     } else if (asked) {
-      showMessage('Kaiji is up to date: $appVersion is the latest');
+      showMessage('KaiJi is up to date: $appVersion is the latest');
     }
   } catch (_) {
     if (asked) showMessage("Couldn't check for updates: GitHub can't be reached right now");
@@ -159,7 +159,7 @@ class SettingsPage extends StatelessWidget {
           subtitle: Text(plan.minBalance != 0 ? money.fmt(plan.minBalance) : 'None'),
           onTap: () async {
             final r = await askAmount(context, 'Keep at least', initial: plan.minBalance,
-                note: 'Kaiji warns you when your balance is heading below this, and never counts it as money to spend.');
+                note: 'KaiJi warns you when your balance is heading below this, and never counts it as money to spend.');
             if (r != null) await state.setPlan(state.plan.copyWith(minBalance: r.$2 ?? 0));
           },
         ),
@@ -218,7 +218,7 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             secondary: const Icon(Icons.palette_outlined),
             title: const Text('Wallpaper colors'),
-            subtitle: const Text("Use your phone's colors instead of Kaiji green"),
+            subtitle: const Text("Use your phone's colors instead of KaiJi green"),
             value: state.wallpaperColors,
             onChanged: state.setWallpaperColors,
           ),
@@ -226,7 +226,7 @@ class SettingsPage extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.ios_share),
           title: const Text('Back up'),
-          subtitle: const Text('Send a copy of all your data somewhere safe. It opens in Kaiji on your PC too.'),
+          subtitle: const Text('Send a copy of all your data somewhere safe. It opens in KaiJi on your PC too.'),
           onTap: () => _backup(context, state),
         ),
         ListTile(
@@ -243,7 +243,7 @@ class SettingsPage extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.restore),
           title: const Text('Restore'),
-          subtitle: const Text('Replace everything with a backup from this phone or from Kaiji on your PC'),
+          subtitle: const Text('Replace everything with a backup from this phone or from KaiJi on your PC'),
           onTap: () => _restore(context, state),
         ),
         ListenableBuilder(
@@ -259,7 +259,7 @@ class SettingsPage extends StatelessWidget {
         header('About'),
         ListTile(
           leading: Image.asset('assets/kaiji.png', width: 24, height: 24),
-          title: const Text('Kaiji 花錢'),
+          title: Text(AppTitle.of(context)),
           subtitle: const Text('Version $appVersion · A monthly spending tracker with a calendar that looks ahead'),
         ),
         ListTile(
@@ -269,8 +269,8 @@ class SettingsPage extends StatelessWidget {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.update),
-          title: const Text('Check for updates when Kaiji starts'),
-          subtitle: const Text("Kaiji asks GitHub for the latest release, and only says something when there's a "
+          title: const Text('Check for updates when KaiJi starts'),
+          subtitle: const Text("KaiJi asks GitHub for the latest release, and only says something when there's a "
               'newer one'),
           value: state.checkUpdates,
           onChanged: state.setCheckUpdates,
@@ -283,14 +283,14 @@ class SettingsPage extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.code),
           title: const Text('View source'),
-          subtitle: const Text("Kaiji's code on GitHub"),
+          subtitle: const Text("KaiJi's code on GitHub"),
           trailing: const Icon(Icons.open_in_new),
           onTap: () => launchUrl(sourcePage, mode: LaunchMode.externalApplication),
         ),
         ListTile(
           leading: const Icon(Icons.gavel_outlined),
           title: const Text('Licenses'),
-          subtitle: const Text("Kaiji's license (GPL-3.0) and the open-source parts it's built on"),
+          subtitle: const Text("KaiJi's license (GPL-3.0) and the open-source parts it's built on"),
           trailing: const Icon(Icons.open_in_new),
           onTap: () => launchUrl(licensesPage, mode: LaunchMode.externalApplication),
         ),
@@ -387,21 +387,21 @@ class SettingsPage extends StatelessWidget {
   Future<void> _backup(BuildContext context, KaijiState state) async {
     try {
       final dir = await getTemporaryDirectory();
-      final path = p.join(dir.path, 'Kaiji backup ${iso(today())}.db');
+      final path = p.join(dir.path, 'KaiJi backup ${iso(today())}.db');
       await state.store.backupTo(path);
-      await SharePlus.instance.share(ShareParams(files: [XFile(path)], subject: 'Kaiji backup'));
+      await SharePlus.instance.share(ShareParams(files: [XFile(path)], subject: 'KaiJi backup'));
     } catch (e) {
       showMessage("Couldn't make the backup: $e");
     }
   }
 
   Future<void> _restore(BuildContext context, KaijiState state) async {
-    final picked = await FilePicker.pickFile(dialogTitle: 'Choose a Kaiji backup');
+    final picked = await FilePicker.pickFile(dialogTitle: 'Choose a KaiJi backup');
     if (picked == null || !context.mounted) return;
     final also = state.syncer.enabled
         ? ' Sync is on, so the server and your other devices get the backup\'s data too.'
         : '';
-    if (!await confirm(context, 'Restore this backup?', 'Everything in Kaiji now is replaced by the backup.$also',
+    if (!await confirm(context, 'Restore this backup?', 'Everything in KaiJi now is replaced by the backup.$also',
         yes: 'Restore')) {
       return;
     }
@@ -656,9 +656,9 @@ class _WelcomePageState extends State<WelcomePage> {
         border: const OutlineInputBorder(),
         errorText: error ? "That isn't an amount." : null);
     return Scaffold(
-      appBar: AppBar(title: const Text('Welcome to Kaiji 花錢'), automaticallyImplyLeading: false),
+      appBar: AppBar(title: Text('Welcome to ${AppTitle.of(context)}'), automaticallyImplyLeading: false),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        Text('A few numbers so Kaiji can tell you how much you can spend. All of them can be changed later in '
+        Text('A few numbers so KaiJi can tell you how much you can spend. All of them can be changed later in '
             'Settings.', style: text.bodyLarge),
         const SizedBox(height: 20),
         Text('Currency', style: text.labelLarge?.copyWith(color: secondaryText(context))),
@@ -690,7 +690,7 @@ class _WelcomePageState extends State<WelcomePage> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-          child: Text('All your accounts together; Kaiji works out the balance of every day from here.',
+          child: Text('All your accounts together; KaiJi works out the balance of every day from here.',
               style: text.bodySmall?.copyWith(color: tertiaryText(context))),
         ),
         const SizedBox(height: 16),

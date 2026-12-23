@@ -21,6 +21,18 @@ class KaijiScope extends InheritedNotifier<KaijiState> {
   static KaijiState read(BuildContext context) => context.getInheritedWidgetOfExactType<KaijiScope>()!.notifier!;
 }
 
+/// Hands the app's name for titles down (name.dart). It follows the phone's languages, so what
+/// reads it with [of] is rebuilt when they change.
+class AppTitle extends InheritedWidget {
+  const AppTitle({super.key, required this.title, required super.child});
+  final String title;
+
+  static String of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppTitle>()!.title;
+
+  @override
+  bool updateShouldNotify(AppTitle oldWidget) => title != oldWidget.title;
+}
+
 /// Pull down to sync, while sync is on; a page as it is otherwise. The spinner stays until the
 /// round is done, and the round's own message says how it went.
 class SyncRefresh extends StatelessWidget {

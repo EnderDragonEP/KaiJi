@@ -1,4 +1,4 @@
-"""The app icon, drawn at runtime: 花 on a rounded square in the green of the balance line."""
+"""The app icon, drawn at runtime: 開, the name's first character, on a rounded square in the green of the balance line."""
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPixmap
 
@@ -15,7 +15,7 @@ def _glyph(p, rect, color):
     font.setPixelSize(100)
     path = QPainterPath()
     path.setFillRule(Qt.WindingFill)   # strokes overlap; even-odd would cut holes where they cross
-    path.addText(0, 0, font, "花")
+    path.addText(0, 0, font, "開")
     box = path.boundingRect()
     scale = rect.height() * 0.6 / max(box.width(), box.height())
     p.save()

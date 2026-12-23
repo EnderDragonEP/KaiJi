@@ -6,8 +6,10 @@ import dataclasses
 import json
 import os
 
-APP_NAME = "Kaiji"
-APP_TITLE = "Kaiji 花錢"
+from . import name
+
+APP_NAME = "Kaiji"                    # the data folder and the taskbar button's id; it isn't shown
+APP_TITLE = name.title(*name.device())  # "KaiJi", or "KaiJi 開吉" where Chinese is read
 APP_VERSION = "1.1.0"
 REPO = "EnderDragonEP/KaiJi"          # on GitHub: where updates.py looks for new versions
 REPO_URL = f"https://github.com/{REPO}"

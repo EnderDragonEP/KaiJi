@@ -166,7 +166,7 @@ class SettingsPage(Page):
                                   "Set aside from each month's income and not counted as money to "
                                   "spend", self.goal))
         group.addSettingCard(card(FIF.VPN, "Keep at least",
-                                  "Kaiji warns you when your balance is heading below this, and never "
+                                  "KaiJi warns you when your balance is heading below this, and never "
                                   "counts it as money to spend", self.floor))
         return group
 
@@ -320,7 +320,7 @@ class SettingsPage(Page):
         restore = PushButton(FIF.HISTORY, "Restore…")
         restore.clicked.connect(self._restore)
         group.addSettingCard(card(FIF.SAVE_COPY, "Backup",
-                                  "Save a copy of all your data, or bring one back. Kaiji also "
+                                  "Save a copy of all your data, or bring one back. KaiJi also "
                                   "keeps a copy of each of the last 10 days you used it.",
                                   restore, backup))
         folder = PushButton(FIF.FOLDER, "Open folder")
@@ -352,8 +352,8 @@ class SettingsPage(Page):
             self._tell("success", "Exported", f"{len(items)} entries · {path}")
 
     def _backup(self):
-        name = f"Kaiji backup {dt.date.today().isoformat()}.db"
-        path, _ = QFileDialog.getSaveFileName(self, "Back up", name, "Kaiji backup (*.db)")
+        name = f"KaiJi backup {dt.date.today().isoformat()}.db"
+        path, _ = QFileDialog.getSaveFileName(self, "Back up", name, "KaiJi backup (*.db)")
         if not path:
             return
         try:
@@ -365,11 +365,11 @@ class SettingsPage(Page):
 
     def _restore(self):
         path, _ = QFileDialog.getOpenFileName(self, "Restore a backup", BACKUP_DIR,
-                                              "Kaiji backup (*.db)")
+                                              "KaiJi backup (*.db)")
         also = (" Sync is on, so the server and your other devices get the backup's data too."
                 if self.s.sync else "")
         if not path or not confirm(self.window, "Restore this backup?",
-                                   "Everything in Kaiji now is replaced by the backup. A copy of what's "
+                                   "Everything in KaiJi now is replaced by the backup. A copy of what's "
                                    "there now goes to the backups folder first." + also, "Restore"):
             return
         try:
@@ -430,7 +430,7 @@ class SettingsPage(Page):
 
     def _stop_sync(self):
         if confirm(self.window, "Turn off sync?",
-                   "Kaiji on this PC keeps its data, and so does the server, but they no longer "
+                   "KaiJi on this PC keeps its data, and so does the server, but they no longer "
                    "share changes. The saved password is removed.", "Turn off"):
             self.app.stop_sync()
 
@@ -481,7 +481,7 @@ class SettingsPage(Page):
         self.auto_check = SwitchButton()
         self.auto_check.setChecked(self.s.check_updates)
         self.auto_check.checkedChanged.connect(lambda on: self._set(check_updates=on))
-        group.addSettingCard(card(FIF.UPDATE, "Check for updates when Kaiji starts",
-                                  "Kaiji asks GitHub for the latest release, and only says something "
+        group.addSettingCard(card(FIF.UPDATE, "Check for updates when KaiJi starts",
+                                  "KaiJi asks GitHub for the latest release, and only says something "
                                   "when there's a newer one", self.auto_check))
         return group
