@@ -3,8 +3,8 @@
 /// estimate.py, so it's plain Dart over [Ledger] and the same tests apply.
 ///
 /// The calendar projects what's planned: repeating entries and entries dated ahead. Everyday
-/// spending isn't planned, so the forecast also takes off what the entries that don't repeat came
-/// to per month lately, spread evenly over the days ahead.
+/// spending isn't planned, so the forecast also takes off what went out beyond the repeating
+/// entries per month lately, spread evenly over the days ahead.
 library;
 
 import 'dart:math' as math;
@@ -16,15 +16,26 @@ import 'models.dart';
 const estimateYears = 40; // how far ahead a target is looked for
 const _monthDays = 1461, _monthParts = 48; // days in a month, as a fraction: 365.25 / 12
 
-/// a / b to the nearest whole number, halves away from zero (b > 0).
-int _div(int a, int b) {
-  final q = (2 * a.abs() + b) ~/ (2 * b);
-  return a >= 0 ? q : -q;
+const _small = 1 << 30; // two numbers under it multiply, and double, inside 64 bits
+
+/// a * b / c to the nearest whole number, halves away from zero (c > 0). The desktop's numbers
+/// have no size limit; here the product is worked out in a [BigInt] when it could pass 64 bits.
+int _mulDiv(int a, int b, int c) {
+  if (a.abs() < _small && b.abs() < _small && c < _small) {
+    final q = (2 * (a * b).abs() + c) ~/ (2 * c);
+    return (a < 0) != (b < 0) ? -q : q;
+  }
+  final product = BigInt.from(a) * BigInt.from(b), divisor = BigInt.from(c);
+  final q = ((product.abs() * BigInt.two + divisor) ~/ (divisor * BigInt.two)).toInt();
+  return product.isNegative ? -q : q;
 }
 
-/// (cents per month, days it's based on): expenses minus income of the entries - not the
-/// repeating ones - dated in the [months] months up to today. Less history than that: from the
-/// first entry on. Negative when more came in than went out.
+/// (cents per month, days it's based on): what went out beyond the repeating entries in the
+/// [months] months up to today. That is the expenses minus the income of the entries dated
+/// then, less what the repeating entries would have come to on the dates of theirs that were
+/// skipped then: a date changed on its own is a skipped date with an entry in its place, and
+/// only the difference is beyond what repeats. Less history than that: from the first entry on.
+/// Negative when more came in than went out.
 (int, int) usualSpending(Ledger ledger, DateTime today, [int months = 3]) {
   if (ledger.entries.isEmpty || ledger.entries.first.day.isAfter(today)) return (0, 0);
   final first = ledger.entries.first.day;
@@ -35,21 +46,30 @@ int _div(int a, int b) {
   for (final e in ledger.entriesIn(start, today)) {
     total -= e.signed;
   }
-  return (_div(total * _monthDays, _monthParts * days), days);
+  for (final r in ledger.rules) {
+    if (r.skips.isEmpty) continue;
+    final every = Rule(r.id, r.kind, r.amount, r.categoryId, r.note, r.freq, r.every, r.start,
+        until: r.until, times: r.times);
+    final missed = occurrences(every, start, today).where(r.skips.contains).length;
+    total += missed * r.signed;
+  }
+  return (_mulDiv(total, _monthDays, _monthParts * days), days);
 }
 
 /// What [monthly] cents a month come to over a number of days.
-int drift(int monthly, int days) => _div(monthly * days * _monthParts, _monthDays);
+int drift(int monthly, int days) => _mulDiv(monthly, days * _monthParts, _monthDays);
 
-/// The days from [start] (today unless given) to [end]: the ledger's balances with [monthly]
-/// cents of everyday spending a month taken off from tomorrow on, and each (day, cents) of
-/// [extra] taken off from its day on (from today on if it's earlier).
-List<DayInfo> forecast(Ledger ledger, DateTime today, DateTime end,
-    {int monthly = 0, List<(DateTime, int)> extra = const [], DateTime? start}) {
-  final due = [...extra]..sort((a, b) => a.$1.compareTo(b.$1));
+/// The ledger's days with the forecast's balances: see [forecast].
+List<DayInfo> _ahead(Ledger ledger, List<DayInfo> days, DateTime today, int monthly,
+    List<(DateTime, int)> extra) {
+  final began = ledger.plan.startDate;
+  final due = [
+    for (final e in extra)
+      if (began == null || !e.$1.isBefore(began)) e,
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
   var paid = 0, taken = 0;
   final out = <DayInfo>[];
-  for (final d in ledger.days(start ?? today, end)) {
+  for (final d in days) {
     if (!d.day.isBefore(today)) {
       while (taken < due.length && !due[taken].$1.isAfter(d.day)) {
         paid += due[taken].$2;
@@ -62,6 +82,14 @@ List<DayInfo> forecast(Ledger ledger, DateTime today, DateTime end,
   return out;
 }
 
+/// The days from [start] (today unless given) to [end]: the ledger's balances with [monthly]
+/// cents of everyday spending a month taken off from tomorrow on, and each (day, cents) of
+/// [extra] taken off from its day on (from today on if it's earlier). An extra dated before the
+/// plan's starting balance doesn't count, as an entry dated then doesn't.
+List<DayInfo> forecast(Ledger ledger, DateTime today, DateTime end,
+        {int monthly = 0, List<(DateTime, int)> extra = const [], DateTime? start}) =>
+    _ahead(ledger, ledger.days(start ?? today, end), today, monthly, extra);
+
 /// (day, balance): the lowest balance of a forecast, the earliest if tied.
 (DateTime, int) lowest(List<DayInfo> days) {
   var low = days.first;
@@ -72,46 +100,46 @@ List<DayInfo> forecast(Ledger ledger, DateTime today, DateTime end,
 }
 
 /// (first, steady): the first day the forecast is at or above [target] (today if it already
-/// is), and the day it stays there from - the day after the last one below it in the year that
-/// follows, or null if it's below again as that year ends. (null, null) when the target isn't
-/// reached within [years] years.
+/// is), and the day it stays there from: the day after the last one below it, once a whole year
+/// has gone by without another. (first, null) when it's still dropping below as the [years]
+/// years end, (null, null) when the target isn't reached in them.
 (DateTime?, DateTime?) reach(Ledger ledger, DateTime today, int target,
     {int monthly = 0, List<(DateTime, int)> extra = const [], int years = estimateYears}) {
   final limit = addMonths(today, 12 * years);
+  DateTime? first, below;
+  int? opening;
   var start = today;
-  DateTime? first;
-  while (first == null && !start.isAfter(limit)) {
+  while (!start.isAfter(limit)) {
     var end = addDays(addMonths(start, 12), -1);
     if (end.isAfter(limit)) end = limit;
-    for (final d in forecast(ledger, today, end, monthly: monthly, extra: extra, start: start)) {
+    final year = ledger.days(start, end, opening: opening);
+    opening = year.last.balance; // the next year carries on from here
+    for (final d in _ahead(ledger, year, today, monthly, extra)) {
       if (d.balance >= target) {
-        first = d.day;
-        break;
+        first ??= d.day;
+      } else if (first != null) {
+        below = d.day;
       }
+    }
+    if (first != null && daysBetween(below ?? first, end) >= 365) {
+      return (first, below != null ? addDays(below, 1) : first);
     }
     start = addDays(end, 1);
   }
-  if (first == null) return (null, null);
-  final after =
-      forecast(ledger, today, addMonths(first, 12), monthly: monthly, extra: extra, start: first);
-  DateTime? below;
-  for (final d in after) {
-    if (d.balance < target) below = d.day;
-  }
-  if (below == null) return (first, first);
-  return (first, below == after.last.day ? null : addDays(below, 1));
+  return (first, null);
 }
 
 /// (payment, total, interest) in cents for [months] equal monthly payments, at [rate] percent a
-/// year (0: the amount divided by the months). A payment is rounded up to [unit] cents - 100
-/// for a currency without decimals - so the last one is never short.
+/// year (0, or too little to tell from 0: the amount divided by the months). A payment is
+/// rounded up to [unit] cents - 100 for a currency without decimals - so the last one is never
+/// short.
 (int, int, int) installment(int principal, int months, {double rate = 0, int unit = 1}) {
   if (principal <= 0 || months < 1) return (0, 0, 0);
+  final i = rate / 1200;
+  final shrink = rate > 0 ? 1 - math.pow(1 + i, -months) : 0.0;
   final int payment;
-  if (rate > 0) {
-    final i = rate / 1200;
-    final exact = principal * i / (1 - math.pow(1 + i, -months));
-    payment = (exact / unit - 1e-9).ceil() * unit;
+  if (shrink > 0) {
+    payment = (principal * i / shrink / unit - 1e-9).ceil() * unit;
   } else {
     final step = months * unit;
     payment = (principal + step - 1) ~/ step * unit;

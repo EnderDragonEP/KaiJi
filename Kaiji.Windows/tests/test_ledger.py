@@ -105,6 +105,7 @@ class Occurrences(unittest.TestCase):
         self.assertEqual(describe_rule(rule("day", D(2026, 1, 1))), "Every day")
         self.assertEqual(per_month(rule("week", D(2026, 1, 1), amount=10000)), 43482)
         self.assertEqual(per_month(rule("year", D(2026, 1, 1), amount=120000)), 10000)
+        self.assertEqual(per_month(rule("month", D(2026, 1, 1), every=2, amount=5)), 3)   # 2.5
 
 
 class Balances(unittest.TestCase):
@@ -205,6 +206,12 @@ class Balances(unittest.TestCase):
         self.assertEqual(totals_by_month(items, D(2026, 9, 15), D(2026, 10, 31)),
                          [(D(2026, 9, 1), 5_000_000, 1_500_000),
                           (D(2026, 10, 1), 5_000_000, 2_350_000)])
+        # the same total: the lower id first, and no category last
+        for category in (self.rent, None, self.food, self.salary):
+            self.store.add_entry(D(2027, 1, 2), "expense", 700, category)
+        tied = self.ledger.items(D(2027, 1, 2), D(2027, 1, 2))
+        self.assertEqual([c for c, _, _ in totals_by_category(tied, "expense")],
+                         sorted((self.rent, self.food, self.salary)) + [None])
 
     def test_money_flow(self):
         self.scenario()

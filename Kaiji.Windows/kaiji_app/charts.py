@@ -578,8 +578,8 @@ class FlowChart(Chart):
         # a share of the spending, and so is what the balance paid of it
         of_income = (kind == "source") == (key != "balance")
         whole, noun = (income, "income") if of_income else (spending, "spending")
-        return tip_head(name) + tip_row(key, money.fmt(cents),
-                                        f"{cents / whole:.0%} of {noun}" if whole else "")
+        share = math.floor(cents / whole * 100 + 0.5) if whole else 0      # a half goes up, as on the phone
+        return tip_head(name) + tip_row(key, money.fmt(cents), f"{share}% of {noun}" if whole else "")
 
     def mouseMoveEvent(self, e):
         hit = self.hit(e.position())
@@ -717,10 +717,11 @@ class BalanceChart(Chart):
             text = f"Minimum {money.fmt(self.floor)}"
             w = QFontMetrics(p.font()).horizontalAdvance(text)
             # above the line at its left end; under a dot or a label there, at its right end
-            # or below it
-            left, right = plot.left() + 6, plot.right() - w - 6
+            # (clear of the last day's dot), in its middle, or below it
+            left, right, middle = plot.left() + 6, plot.right() - w - 10, plot.center().x() - w / 2
             spots = [QRectF(x, top, w, 16) for x, top in ((left, y - 18), (right, y - 18),
-                                                          (left, y + 2), (right, y + 2))]
+                                                          (middle, y - 18), (left, y + 2),
+                                                          (right, y + 2))]
             spots = spots[:1] + [b for b in spots[1:] if b.bottom() <= plot.bottom()]
             box = next((b for b in spots if not any(b.intersects(t) for t in busy)), spots[0])
             p.drawText(QRectF(box.left(), box.top(), 300, 16), Qt.AlignLeft | Qt.AlignVCenter, text)

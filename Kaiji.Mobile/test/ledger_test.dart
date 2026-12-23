@@ -96,6 +96,7 @@ void main() {
       expect(describeRule(rule('day', d(2026, 1, 1))), 'Every day');
       expect(perMonth(rule('week', d(2026, 1, 1), amount: 10000)), 43482);
       expect(perMonth(rule('year', d(2026, 1, 1), amount: 120000)), 10000);
+      expect(perMonth(rule('month', d(2026, 1, 1), every: 2, amount: 5)), 3); // 2.5
     });
   });
 
@@ -200,6 +201,11 @@ void main() {
       expect(totalsByCategory(items, 'expense'), [(rent, 3000000, 2), (food, 850000, 2)]);
       expect(totalsByMonth(items, d(2026, 9, 15), d(2026, 10, 31)),
           [(d(2026, 9, 1), 5000000, 1500000), (d(2026, 10, 1), 5000000, 2350000)]);
+      // the same total: the lower id first, and no category last
+      final tied = [
+        for (final c in <int?>[rent, null, food, salary]) Item(d(2027, 1, 2), 'expense', 700, c, ''),
+      ];
+      expect(totalsByCategory(tied, 'expense').map((t) => t.$1), [...[rent, food, salary]..sort(), null]);
     });
 
     test('money flow', () {

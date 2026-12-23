@@ -200,9 +200,11 @@ class Ledger {
     return balance;
   }
 
-  /// Every day in [start, end] with its items and end-of-day balance, in order.
-  List<DayInfo> days(DateTime start, DateTime end) {
-    var balance = balanceBefore(start);
+  /// Every day in [start, end] with its items and end-of-day balance, in order. [opening]: the
+  /// balance at the start of [start], for a caller that has it (the day before's balance):
+  /// working it out walks every repeating entry from its beginning.
+  List<DayInfo> days(DateTime start, DateTime end, {int? opening}) {
+    var balance = opening ?? balanceBefore(start);
     final byDay = <DateTime, List<Item>>{};
     for (final item in items(start, end)) {
       byDay.putIfAbsent(item.day, () => []).add(item);
@@ -276,7 +278,8 @@ class Ledger {
   }
 }
 
-/// (category id, total, count) of the items of one kind, largest first.
+/// (category id, total, count) of the items of one kind, largest first; of two with the same
+/// total, the lower id first (no category last), so both apps list them alike.
 List<(int?, int, int)> totalsByCategory(Iterable<Item> items, String kind) {
   final totals = <int?, (int, int)>{};
   for (final i in items) {
@@ -285,7 +288,11 @@ List<(int?, int, int)> totalsByCategory(Iterable<Item> items, String kind) {
     totals[i.categoryId] = (t.$1 + i.amount, t.$2 + 1);
   }
   final out = [for (final e in totals.entries) (e.key, e.value.$1, e.value.$2)];
-  out.sort((a, b) => b.$2 - a.$2);
+  out.sort((a, b) {
+    if (a.$2 != b.$2) return b.$2.compareTo(a.$2);
+    if ((a.$1 == null) != (b.$1 == null)) return a.$1 == null ? 1 : -1;
+    return (a.$1 ?? 0).compareTo(b.$1 ?? 0);
+  });
   return out;
 }
 

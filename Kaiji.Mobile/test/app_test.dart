@@ -333,8 +333,13 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Down payment'), '40,000');
     await tester.pump();
     expect(find.text('The down payment is the whole price'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Down payment'), '');
+    await tester.enterText(find.widgetWithText(TextField, 'Down payment'), '-5');
     await tester.pump();
+    expect(find.text("The down payment isn't an amount"), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Down payment'), '0'); // none
+    await tester.pump();
+    expect(find.text('NT\$3,000'), findsOneWidget);
+    expect(find.text("That isn't an amount."), findsNothing);
 
     await tester.scrollUntilVisible(find.text('Add as repeating entry'), 200, scrollable: page);
     await tester.pumpAndSettle();
@@ -349,5 +354,39 @@ void main() {
     await tester.pumpAndSettle();
     final rule = state.data.rules.last;
     expect((rule.note, rule.amount, rule.freq, rule.times, rule.start), ('Camera', 300000, 'month', 12, today()));
+    // it's in the forecast now, and the form is emptied: it isn't tried on top of itself
+    expect(tester.widget<TextField>(price).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Name')).controller!.text, isEmpty);
+    expect(find.text('Enter a price'), findsOneWidget);
+  });
+
+  testWidgets("the Estimator keeps what's typed when Kaiji is left, and shows a target from another device",
+      (tester) async {
+    final state = await start(tester, sample: true);
+    await openEstimator(tester);
+    final box = find.widgetWithText(TextField, 'I want to have');
+    await tester.tap(box);
+    await tester.pump();
+    // the box has the cursor, but nothing was typed in it: a target that came by sync shows
+    await tester.runAsync(() => state.setEstimate(50000000, null, 3));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(box).controller!.text, '500,000');
+    expect(find.text("You'll have NT\$500,000 on"), findsOneWidget);
+
+    // typed, and Kaiji left with the cursor still in the box
+    await tester.enterText(box, '250000');
+    await tester.pump();
+    expect(state.estimate.$1, 50000000);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pumpAndSettle();
+    expect(state.estimate.$1, 25000000);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    // a box that is being typed in is left alone
+    await tester.enterText(box, '26');
+    await tester.pump();
+    await tester.runAsync(() => state.setEstimate(70000000, null, 3));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(box).controller!.text, '26');
   });
 }

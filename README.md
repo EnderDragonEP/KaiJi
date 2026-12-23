@@ -91,9 +91,9 @@ Deletes and skips can be undone from the notice that appears. ↩️
 The **Estimator** page answers "when will I have NT$300,000?". Type the amount, and Kaiji looks ahead day by day, up to 40 years:
 
 - **What's planned** counts as the calendar shows it: repeating entries on their dates, until they end, and entries dated ahead.
-- **Everyday spending** isn't planned, so Kaiji takes off your average: what your entries that don't repeat came to per month over the last 1, 3, 6 or 12 months, spread evenly over the days ahead. Type your own figure over it to see what spending less, or more, would do.
+- **Everyday spending** isn't planned, so Kaiji takes off your average: what went out beyond your repeating entries per month over the last 1, 3, 6 or 12 months, spread evenly over the days ahead. That's your other entries; a date of a repeating entry that you changed on its own, or skipped, counts for the difference only. Type your own figure over the average to see what spending less, or more, would do.
 
-The answer is the first day your balance reaches the amount. Between pay day and the rent it can drop below again; Kaiji then also says from which day it stays above. The amount and the figure you typed are kept with your data, so they're in your backups and on your other devices.
+The answer is the first day your balance reaches the amount. Between pay day and the rent it can drop below again; Kaiji then also says from which day it stays above, which is the day after the last dip, once a whole year passes without another. The amount and the figure you typed are kept with your data, so they're in your backups and on your other devices.
 
 **Installments**, on the same page, tries a purchase before you make it. The price, a down payment, the number of monthly payments and the yearly interest (0 for interest-free installments) give each payment, the total and the interest. Kaiji then shows the lowest your balance gets while you're paying, in red when that's below your minimum, and how much later you'd reach your amount. **Add as repeating entry** opens the entry form filled in, ending after that many times. A payment is rounded up to a whole unit of your currency, so the total can come to a little more than the price.
 

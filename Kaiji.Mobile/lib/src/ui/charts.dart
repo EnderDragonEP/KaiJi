@@ -100,16 +100,24 @@ class _Legend extends StatelessWidget {
 
 /// The line above a chart: what's selected, or how to select.
 class _Readout extends StatelessWidget {
-  const _Readout(this.spans);
+  const _Readout(this.spans, {this.wraps = false});
   final List<InlineSpan> spans;
+  final bool wraps; // a sentence too long for a line goes on, where one line would cut a figure off
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 20,
-        child: Text.rich(TextSpan(children: spans),
-            maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: secondaryText(context))),
-      );
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: secondaryText(context));
+    if (wraps) {
+      // two lines' height in the usual case, so the chart under it stays where it is
+      return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Text.rich(TextSpan(children: spans), style: style));
+    }
+    return SizedBox(
+      height: 20,
+      child: Text.rich(TextSpan(children: spans), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+    );
+  }
 }
 
 InlineSpan _value(String text, Color key) => TextSpan(children: [
@@ -394,11 +402,14 @@ class _FlowChartState extends State<FlowChart> {
     } else if (sel.$1 == 'total') {
       final drawn = sum(sources, 'balance'), saved = sum(uses, 'balance');
       readout = [
-        TextSpan(text: '${widget.total}   '),
-        if (income > 0) ...[_value(money.fmt(income), ink.income), const TextSpan(text: ' in   ')],
-        if (drawn > 0) ...[_value(money.fmt(drawn), ink.balance), const TextSpan(text: ' from your balance   ')],
-        if (spending > 0) ...[_value(money.fmt(spending), ink.expense), const TextSpan(text: ' out   ')],
-        if (saved > 0) ...[_value(money.fmt(saved), ink.balance), const TextSpan(text: ' left')],
+        TextSpan(text: widget.total),
+        for (final (cents, color, what) in [
+          (income, ink.income, ' in'),
+          (drawn, ink.balance, ' from your balance'),
+          (spending, ink.expense, ' out'),
+          (saved, ink.balance, ' left'),
+        ])
+          if (cents > 0) ...[const TextSpan(text: '   '), _value(money.fmt(cents), color), TextSpan(text: what)],
       ];
     } else {
       final (name, cents, key) = (sel.$1 == 'source' ? sources : uses)[sel.$2];
@@ -413,7 +424,7 @@ class _FlowChartState extends State<FlowChart> {
       ];
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _Readout(readout),
+      _Readout(readout, wraps: true),
       const SizedBox(height: 4),
       LayoutBuilder(builder: (context, box) {
         final layout = _FlowLayout(sources, uses, Size(box.maxWidth, height), ink);
@@ -463,19 +474,24 @@ class _FlowLayout {
     }
 
     final amountStyle = ink.text.copyWith(color: ink.secondary);
-    double column(List<(String, int, String)> rows) => [
-          for (final r in rows) ...[
-            math.min(_flowName, _layout(r.$1, ink.text).width),
-            _layout(money.fmt(r.$2), amountStyle).width,
-          ],
-        ].reduce(math.max);
-    var labelL = column(sources), labelR = column(uses);
+    double names(List<(String, int, String)> rows) =>
+        rows.map((r) => math.min(_flowName, _layout(r.$1, ink.text).width)).reduce(math.max);
+    double amounts(List<(String, int, String)> rows) =>
+        rows.map((r) => _layout(money.fmt(r.$2), amountStyle).width).reduce(math.max);
+    final amountL = amounts(sources), amountR = amounts(uses);
+    var labelL = math.max(amountL, names(sources)), labelR = math.max(amountR, names(uses));
     final room = size.width - 2 * 6 - 3 * _flowNode - 2 * _flowMin;
     if (labelL + labelR > room) {
-      // a narrow card: the labels are cut short
-      final share = math.max(0.0, room) / (labelL + labelR);
-      labelL = math.max(30.0, labelL * share);
-      labelR = math.max(30.0, labelR * share);
+      // a narrow card: the names are cut short, an amount never while the two widest fit
+      final spare = room - amountL - amountR, longer = labelL + labelR - amountL - amountR;
+      if (spare >= 0 && longer > 0) {
+        labelL = amountL + (labelL - amountL) * spare / longer;
+        labelR = amountR + (labelR - amountR) * spare / longer;
+      } else {
+        final share = math.max(0.0, room) / (labelL + labelR);
+        labelL = math.max(30.0, labelL * share);
+        labelR = math.max(30.0, labelR * share);
+      }
     }
     final left = labelL + 6, right = size.width - labelR - 6 - _flowNode;
 
@@ -611,7 +627,10 @@ class _FlowPainter extends CustomPainter {
     final value = _layout(money.fmt(layout.amount), ink.label);
     final width = name.width + value.width;
     final x = (layout.mid.center.dx - width / 2).clamp(0.0, math.max(0.0, size.width - width)).toDouble();
-    final y = layout.mid.top - value.height - 5;
+    // wider than the space between the two columns of nodes, it would cover a row's name there:
+    // it goes in the band kept free above the rows instead
+    final between = layout.use.nodes.first.left - layout.source.nodes.first.right;
+    final y = width + 10 <= between ? layout.mid.top - value.height - 5 : 2.0;
     canvas.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(x - 5, y - 1, width + 10, value.height + 2), const Radius.circular(4)),
         Paint()..color = ink.surface.withValues(alpha: 0.85));
@@ -775,8 +794,12 @@ class _BalancePainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.2);
       final tp = _layout('Minimum ${money.fmt(chart.floor)}', ink.axis.copyWith(color: ink.critical));
-      // above the line at its left end; under a dot there, at its right end
-      final spots = [Offset(plot.left + 4, y - 15) & tp.size, Offset(plot.right - tp.width - 4, y - 15) & tp.size];
+      // above the line at its left end; under a dot there, at its right end (clear of the last
+      // day's dot) or in its middle
+      final spots = [
+        for (final x in [plot.left + 4, plot.right - tp.width - 10, plot.center.dx - tp.width / 2])
+          Offset(x, y - 15) & tp.size,
+      ];
       floorLabel = spots.where((b) => !dots.any((d) => d.overlaps(b))).firstOrNull ?? spots.first;
       tp.paint(canvas, floorLabel.topLeft);
     }

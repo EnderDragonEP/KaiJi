@@ -23,12 +23,15 @@ Future<EntryResult?> _open(BuildContext context, EntryMode mode, EntryValues ini
       builder: (_) => EntryPage(state: KaijiScope.read(context), mode: mode, initial: initial),
     ));
 
-Future<void> addEntry(BuildContext context, {DateTime? day, String kind = 'expense', String? repeat, EntryValues? from}) async {
+/// The form for a new entry, filled in with [from] if given. True if it was added.
+Future<bool> addEntry(BuildContext context, {DateTime? day, String kind = 'expense', String? repeat, EntryValues? from}) async {
   final state = KaijiScope.read(context);
   final initial = from ??
       EntryValues(kind: kind, amount: 0, categoryId: null, day: day ?? today(), freq: repeat);
   final result = await _open(context, EntryMode.add, initial);
-  if (result?.values != null) await state.saveEntry(result!.values!);
+  if (result?.values == null) return false;
+  await state.saveEntry(result!.values!);
+  return true;
 }
 
 /// Tapping an entry edits it; a repeating date edits the whole repeating entry.

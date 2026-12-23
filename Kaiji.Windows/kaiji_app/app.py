@@ -182,14 +182,16 @@ class Kaiji(QObject):
         return cents("estimate_target"), cents("estimate_spending"), cents("estimate_months") or 3
 
     def set_estimate(self, target, spending, months):
+        """True if any of them changed (the pages have then been told, like after any change)."""
         old, new = self.estimate(), (target, spending, months)
         if new == old:
-            return
+            return False
         for key, was, value in zip(("estimate_target", "estimate_spending", "estimate_months"),
                                    old, new):
             if value != was:
                 self.store.set_meta(key, "" if value is None else value)
         self.changed()
+        return True
 
     def add_category(self, kind, name, icon):
         self.store.add_category(kind, name, icon)

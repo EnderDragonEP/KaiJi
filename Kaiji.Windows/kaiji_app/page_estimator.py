@@ -16,11 +16,34 @@ from .estimate import (
     YEARS, forecast, installment, lowest, purchase, reach, span_text, usual_spending,
 )
 from .fluent import AmountEdit, Page, StatCard, header_card, secondary, tertiary, tone
-from .ledger import WEEKDAY, add_months, fmt_date, fmt_short, last_date, per_month
+from .ledger import WEEKDAY, add_months, fmt_date, last_date, per_month
 
 HISTORY = [(1, "Last month"), (3, "Last 3 months"), (6, "Last 6 months"), (12, "Last 12 months")]
 BACK = 30                          # days before today on the chart
 AHEAD = (12, 60, 180)              # months on the chart: at least, unreached, at most
+
+
+class _WheelWhenFocused:
+    """For a spin box on a page that scrolls: the mouse wheel changes it only once it has been
+    clicked. Over one that hasn't, the wheel goes on scrolling the page."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setFocusPolicy(Qt.StrongFocus)          # not by the wheel
+
+    def wheelEvent(self, e):
+        if self.hasFocus():
+            super().wheelEvent(e)
+        else:
+            e.ignore()
+
+
+class _Count(_WheelWhenFocused, CompactSpinBox):
+    pass
+
+
+class _Percent(_WheelWhenFocused, CompactDoubleSpinBox):
+    pass
 
 
 class EstimatorPage(Page):
@@ -97,12 +120,12 @@ class EstimatorPage(Page):
                                    "balance, before you make it."))
         note.setWordWrap(True)
         self.vbox.addWidget(note)
-        self.price, self.down = AmountEdit(), AmountEdit()
+        self.price, self.down = AmountEdit(), AmountEdit(allow_negative=True)     # 0 is none
         self.down.setPlaceholderText("None")
-        self.count = CompactSpinBox()
+        self.count = _Count()
         self.count.setRange(1, 360)
         self.count.setValue(12)
-        self.rate = CompactDoubleSpinBox()
+        self.rate = _Percent()
         self.rate.setRange(0, 99.99)
         self.rate.setDecimals(2)
         self.rate.setSingleStep(0.5)
@@ -167,6 +190,7 @@ class EstimatorPage(Page):
         self.history.currentIndexChanged.connect(self._save)
         app.data_changed.connect(self._data_changed)
         self._plan = None                # the purchase the cards show, for the button
+        self._shown = {}                 # what each box said when it was last filled in or kept
 
     @staticmethod
     def _cards(*cards):
@@ -198,11 +222,15 @@ class EstimatorPage(Page):
             self.refresh()
 
     def _load(self):
-        """What was kept, into the boxes; one that's being typed in is left alone."""
+        """What was kept, into the boxes. One that's being typed in is left alone: it has the
+        cursor, and no longer says what was last put in it."""
         target, spending, months = self.app.estimate()
         for box, value in ((self.target, target), (self.spending, spending)):
-            if not box.hasFocus() and box.value() != value:
+            if box.hasFocus() and box.text() != self._shown.get(box, ""):
+                continue
+            if box.value() != value:
                 box.set_value(value)
+            self._shown[box] = box.text()
         index = max(0, self.history.findData(months))
         if index != self.history.currentIndex():
             self.history.blockSignals(True)
@@ -212,14 +240,16 @@ class EstimatorPage(Page):
             symbol.setText(money.symbol())
 
     def _save(self, *_):
-        """Keep what's in the boxes; one that doesn't hold an amount keeps what it had."""
-        target, spending, _ = self.app.estimate()
-        if self.target.is_valid():
-            target = self.target.value()
-        if self.spending.is_valid():
-            spending = self.spending.value()
-        self.app.set_estimate(target, spending, self.history.currentData())
-        self.refresh()
+        """Keep what was typed. A box that doesn't hold an amount changes nothing, and neither
+        does one that still says what was put in it: what it stands for may have come from
+        another device since."""
+        kept = list(self.app.estimate()[:2])
+        for i, box in enumerate((self.target, self.spending)):
+            if box.is_valid() and box.text() != self._shown.get(box, ""):
+                kept[i] = box.value()
+                self._shown[box] = box.text()
+        if not self.app.set_estimate(*kept, self.history.currentData()):
+            self.refresh()               # a change has refreshed the page already
 
     def refresh(self):
         if not self.isVisible():
@@ -232,14 +262,14 @@ class EstimatorPage(Page):
         typed = self.spending.value()
         monthly = average if typed is None else typed
         self.spending.setPlaceholderText(fmt(average, symbol=False))
+        over = f"over the last {based} days" if based != 1 else "over the last day"
         if not based:
             text = "No entries yet to work an average out from."
         elif average >= 0:
-            text = (f"Your entries that don't repeat came to {fmt(average)} a month over the "
-                    f"last {based} days.")
+            text = f"Beyond your repeating entries, {fmt(average)} a month went out {over}."
         else:
-            text = (f"Your entries that don't repeat brought in {fmt(-average)} a month more than "
-                    f"they took, over the last {based} days.")
+            text = (f"Beyond your repeating entries, {fmt(-average)} a month more came in than "
+                    f"went out {over}.")
         if based:
             text += (" Type another figure to try it." if typed is None
                      else " Empty the box to use that.")
@@ -280,7 +310,7 @@ class EstimatorPage(Page):
         ahead = ("year" if months == 12 else f"{months // 12} years" if months % 12 == 0
                  else f"{months} months")
         self.chart_card.setTitle(f"Balance ahead · the next {ahead}")
-        self._installments(today, target, monthly, floor, first)
+        self._installments(today, target, monthly, floor, first, steady)
 
     def _answer(self, today, target, now, first, steady, saving):
         fmt = money.fmt
@@ -301,7 +331,8 @@ class EstimatorPage(Page):
             eyebrow, big = f"You'll have {fmt(target)} on", fmt_date(first)
             sub = f"A {WEEKDAY[first.weekday()]}, in {span_text(today, first)}."
         if first is not None and steady is None:
-            detail = "It drops below again after that, and isn't back above a year later."
+            detail = (f"It drops below again after that, and doesn't stay above in the {YEARS} "
+                      "years Kaiji looks ahead.")
         elif first is not None and steady != first:
             detail = (f"It drops below again after that, and stays above from {fmt_date(steady)} "
                       f"({span_text(today, steady)} from today).")
@@ -317,14 +348,16 @@ class EstimatorPage(Page):
         self.detail.setText(detail)
         self.detail.setVisible(bool(detail))
 
-    def _installments(self, today, target, monthly, floor, first):
+    def _installments(self, today, target, monthly, floor, first, steady):
         fmt, ledger = money.fmt, self.app.ledger
         price, down = self.price.value(), self.down.value() or 0
         count, rate = self.count.value(), self.rate.value()
         self._plan = None
-        if price is None or not self.down.is_valid() or down >= price:
-            short = price is not None and self.down.is_valid()
-            self.payment.set("–", "The down payment is the whole price" if short else "Enter a price")
+        missing = ("Enter a price" if price is None
+                   else "The down payment isn't an amount" if not self.down.is_valid() or down < 0
+                   else "The down payment is the whole price" if down >= price else "")
+        if missing:
+            self.payment.set("–", missing)
             for card in (self.total, self.low, self.later):
                 card.set("–")
             self.add.setEnabled(False)
@@ -351,21 +384,28 @@ class EstimatorPage(Page):
         low_day, low = lowest(forecast(ledger, today, paying[1], monthly, extra, paying[0]))
         _, without = lowest(forecast(ledger, today, paying[1], monthly, start=paying[0]))
         below = "your minimum of " + fmt(floor) if floor else "zero"
-        self.low.set(fmt(low), f"{fmt_short(low_day)} · " + (f"below {below}" if low < floor
-                                                            else f"{fmt(without)} without it"),
+        self.low.set(fmt(low), f"{fmt_date(low_day)} · " + (f"below {below}" if low < floor
+                                                           else f"{fmt(without)} without it"),
                      "critical" if low < floor else None)
         if target is None:
             self.later.set("–", "Enter an amount above")
         elif first is None:
             self.later.set("–", "Not reached either way")
         else:
-            then, _ = reach(ledger, today, target, monthly, extra)
+            then, stays = reach(ledger, today, target, monthly, extra)
             if then is None:
                 self.later.set(f"Not in {YEARS} years", f"Instead of {fmt_date(first)}", "critical")
             else:
+                # the day it's reached, and the day it stays above from, each against the answer's
+                note = f"{span_text(first, then)} later" if then > first else ""
+                lost = stays is None and steady is not None
+                if lost:
+                    note += (" · then" if note else "Then") + " drops below, and doesn't stay above"
+                elif stays and steady and stays > steady and stays != then:
+                    note += (f" · stays above from {fmt_date(stays)}" if note else
+                             f"Stays above from {fmt_date(stays)}, {span_text(steady, stays)} later")
                 self.later.set("Already there" if then == today else fmt_date(then),
-                               "No later than without it" if then <= first
-                               else f"{span_text(first, then)} later")
+                               note or "No later than without it", "caution" if lost else None)
         self.add.setEnabled(True)
         self.add_note.setText(f"The down payment of {fmt(down)} isn't part of the repeating entry: "
                               "add it as an expense on its day." if down else "")
@@ -374,6 +414,10 @@ class EstimatorPage(Page):
         if self._plan is None:
             return
         start, payment, count = self._plan
-        self.window.add_entry(start, "expense", values={
+        added = self.window.add_entry(start, "expense", values={
             "amount": payment, "note": self.name.text().strip(), "freq": "month", "every": 1,
             "times": count})
+        if added:                        # it's in the forecast now: not to be tried on top of itself
+            for box in (self.price, self.down):
+                box.set_value(None)
+            self.name.clear()

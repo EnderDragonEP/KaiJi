@@ -10,6 +10,7 @@ Left to spend (planning by income): this month's income - its expenses (recorded
 from today to the month's end. Planning by balance: only the second part counts."""
 import dataclasses
 import datetime as dt
+import math
 from collections import defaultdict
 
 DAY = dt.timedelta(days=1)
@@ -162,8 +163,9 @@ def describe_end(rule):
 
 
 def per_month(rule):
-    """The rule's amount averaged per month (a weekly NT$100 is about NT$435 a month)."""
-    return round(rule.amount * PER_MONTH[rule.freq] / max(1, rule.every))
+    """The rule's amount averaged per month (a weekly NT$100 is about NT$435 a month); a half
+    cent goes up, as on the phone."""
+    return math.floor(rule.amount * PER_MONTH[rule.freq] / max(1, rule.every) + 0.5)
 
 
 @dataclasses.dataclass
@@ -288,9 +290,11 @@ class Ledger:
             balance -= self._net_until(plan.start_date - DAY)
         return balance
 
-    def days(self, start, end):
-        """{date: Day} for every day in [start, end], with end-of-day balances."""
-        balance = self.balance_before(start)
+    def days(self, start, end, opening=None):
+        """{date: Day} for every day in [start, end], with end-of-day balances. opening: the
+        balance at the start of `start`, for a caller that has it (the day before's balance):
+        working it out walks every repeating entry from its beginning."""
+        balance = self.balance_before(start) if opening is None else opening
         by_day = defaultdict(list)
         for item in self.items(start, end):
             by_day[item.day].append(item)
@@ -341,14 +345,16 @@ class Ledger:
 
 
 def totals_by_category(items, kind):
-    """[(category_id, total, count)] of the items of one kind, largest first."""
+    """[(category_id, total, count)] of the items of one kind, largest first; of two with the
+    same total, the lower id first (no category last), so both apps list them alike."""
     totals = defaultdict(lambda: [0, 0])
     for i in items:
         if i.kind == kind:
             t = totals[i.category_id]
             t[0] += i.amount
             t[1] += 1
-    return sorted(((c, t, n) for c, (t, n) in totals.items()), key=lambda r: -r[1])
+    return sorted(((c, t, n) for c, (t, n) in totals.items()),
+                  key=lambda r: (-r[1], r[0] is None, r[0] or 0))
 
 
 def money_flow(items, limit=8):

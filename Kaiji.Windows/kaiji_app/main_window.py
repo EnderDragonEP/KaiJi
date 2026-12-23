@@ -153,10 +153,13 @@ class MainWindow(FluentWindow):
 
     # ---- entries
     def add_entry(self, day=None, kind="expense", repeat=None, values=None):
+        """The dialog for a new entry, filled in with values if any. True if it was added."""
         values = dict(values or {}, freq=repeat or (values or {}).get("freq"))
         dialog = EntryDialog(self, self.app, "new", day or self.default_day(), kind, values)
-        if dialog.exec():
-            self.app.save_entry(dialog.values())
+        if not dialog.exec():
+            return False
+        self.app.save_entry(dialog.values())
+        return True
 
     def edit_item(self, item):
         """Clicking an entry edits it; a repeating date edits the whole repeating entry."""
