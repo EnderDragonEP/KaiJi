@@ -8,7 +8,7 @@ made on either one opens on the other - and the same optional sync through Postg
 ## Build and install
 
 From the repository root, `.\build.ps1 android` builds it and copies it to
-`dist\Kaiji-release.apk` (`.\build.ps1 all` also builds the PC's exe). Or by hand:
+`dist\Kaiji-release.apk` (`.\build.ps1` alone also builds the PC's exe). Or by hand:
 
 ```powershell
 cd Kaiji.Mobile

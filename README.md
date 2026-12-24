@@ -288,16 +288,16 @@ flutter run       # a debug build with hot reload, on a plugged-in phone or an e
 ## Build
 
 ```powershell
-.\build.ps1             # dist\Kaiji\Kaiji.exe
+.\build.ps1             # both apps
+.\build.ps1 windows     # dist\Kaiji\Kaiji.exe
 .\build.ps1 android     # dist\Kaiji-release.apk
-.\build.ps1 all         # both
 ```
 
 | Command | Builds | Needs |
 | --- | --- | --- |
-| `.\build.ps1 [args]` | `dist\Kaiji\Kaiji.exe` with PyInstaller (with `_internal\`, about 135 MB). Extra arguments go to PyInstaller, e.g. `.\build.ps1 --clean`. | `pip install pyinstaller` |
+| `.\build.ps1` | Both apps. | Everything below. |
+| `.\build.ps1 windows [args]` | `dist\Kaiji\Kaiji.exe` with PyInstaller (with `_internal\`, about 135 MB). Extra arguments go to PyInstaller, e.g. `.\build.ps1 windows --clean`. | `pip install pyinstaller` |
 | `.\build.ps1 android [args]` | `dist\Kaiji-release.apk`, about 55 MB with the code for every kind of phone. Extra arguments go to `flutter build apk`: `.\build.ps1 android --split-per-abi` makes one APK per kind instead, about 20 MB each (most phones take the `arm64-v8a` one). | Flutter and the Android SDK. Flutter from PATH, or from `%USERPROFILE%\flutter`. |
-| `.\build.ps1 all` | Both. | Both. |
 
 If PowerShell refuses to run the script because of the execution policy, run `powershell -ExecutionPolicy Bypass -File .\build.ps1` instead.
 

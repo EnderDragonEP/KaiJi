@@ -107,7 +107,7 @@ When `flutter` is not found, it is in `%USERPROFILE%\flutter\bin`.
 ## 5. Build
 
 ```powershell
-.\build.ps1 all
+.\build.ps1
 ```
 
 It takes several minutes (the APK alone took seven on a first build), and makes `dist\Kaiji\` (`Kaiji.exe`, `_internal\`, `LICENSE` and `THIRD_PARTY_NOTICES.md`) and `dist\Kaiji-release.apk`, one APK for every kind of phone. If PowerShell refuses to run the script, see the README's "Build".

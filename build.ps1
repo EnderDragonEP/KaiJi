@@ -1,13 +1,20 @@
 <#
-Build Kaiji:
-  .\build.ps1 [args]          dist\Kaiji\Kaiji.exe; args go to PyInstaller (needs: pip install pyinstaller)
+Build KaiJi:
+  .\build.ps1                 both of these ("all" says the same)
+  .\build.ps1 windows [args]  dist\Kaiji\Kaiji.exe; args go to PyInstaller (needs: pip install pyinstaller)
   .\build.ps1 android [args]  dist\Kaiji-release.apk, the Android app; args go to flutter build apk,
                               e.g. --split-per-abi (needs Flutter and the Android SDK, see Kaiji.Mobile\README.md)
-  .\build.ps1 all             both
 #>
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
-$argv = @($args)
+$target = if ($args) { $args[0] } else { 'all' }
+$extra = @($args | Select-Object -Skip 1)
+if ($target -notin 'all', 'windows', 'android') {
+    throw "Can't build '$target'. Use .\build.ps1 for both apps, or .\build.ps1 windows or .\build.ps1 android for one."
+}
+if ($target -eq 'all' -and $extra) {
+    throw "'$extra' is for one app's build: use .\build.ps1 windows $extra or .\build.ps1 android $extra."
+}
 
 function Build-Exe([string[]]$extra) {
     python Kaiji.Windows\tools\make_ico.py build\Kaiji.ico
@@ -31,14 +38,17 @@ function Build-Exe([string[]]$extra) {
     Copy-Item LICENSE, THIRD_PARTY_NOTICES.md dist\Kaiji -Force
 }
 
-function Build-Apk([string[]]$extra) {
-    # Flutter from PATH, or from %USERPROFILE%\flutter (where it was installed for Kaiji)
+function Find-Flutter {
+    # from PATH, or from %USERPROFILE%\flutter (where it was installed for Kaiji)
     if (-not (Get-Command flutter -ErrorAction SilentlyContinue)) {
         $env:PATH = "$env:USERPROFILE\flutter\bin;$env:PATH"
     }
     if (-not (Get-Command flutter -ErrorAction SilentlyContinue)) {
-        throw "Flutter isn't on PATH: see Kaiji.Mobile\README.md"
+        throw "Flutter isn't on PATH: see Kaiji.Mobile\README.md. The PC app alone builds without it: .\build.ps1 windows"
     }
+}
+
+function Build-Apk([string[]]$extra) {
     $out = "$here\Kaiji.Mobile\build\app\outputs\flutter-apk"
     # clear out earlier APKs, so only what this build makes goes to dist
     Remove-Item "$out\app-*.apk" -ErrorAction SilentlyContinue
@@ -62,11 +72,9 @@ function Build-Apk([string[]]$extra) {
 $saved = @{ PATH = $env:PATH; PYTHONPATH = $env:PYTHONPATH }
 Push-Location $here
 try {
-    switch ($argv[0]) {
-        'android' { Build-Apk @($argv | Select-Object -Skip 1) }
-        'all' { Build-Exe @(); Build-Apk @() }
-        default { Build-Exe $argv }
-    }
+    if ($target -ne 'windows') { Find-Flutter }   # before the exe, which takes a while
+    if ($target -ne 'android') { Build-Exe $extra }
+    if ($target -ne 'windows') { Build-Apk $extra }
 } finally {
     Pop-Location
     $env:PATH = $saved.PATH

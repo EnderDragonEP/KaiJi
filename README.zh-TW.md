@@ -288,16 +288,16 @@ flutter run       # 可以 hot reload 的 debug 版，在接上的手機或模�
 ## 建置
 
 ```powershell
-.\build.ps1             # dist\Kaiji\Kaiji.exe
+.\build.ps1             # 兩個都建置
+.\build.ps1 windows     # dist\Kaiji\Kaiji.exe
 .\build.ps1 android     # dist\Kaiji-release.apk
-.\build.ps1 all         # 兩個都建置
 ```
 
 | 指令 | 會產生 | 需要 |
 | --- | --- | --- |
-| `.\build.ps1 [args]` | 用 PyInstaller 產生 `dist\Kaiji\Kaiji.exe`（連同 `_internal\`，約 135 MB）。其他參數會傳給 PyInstaller，例如 `.\build.ps1 --clean`。 | `pip install pyinstaller` |
+| `.\build.ps1` | 兩個 App 都產生。 | 下面列的都要。 |
+| `.\build.ps1 windows [args]` | 用 PyInstaller 產生 `dist\Kaiji\Kaiji.exe`（連同 `_internal\`，約 135 MB）。其他參數會傳給 PyInstaller，例如 `.\build.ps1 windows --clean`。 | `pip install pyinstaller` |
 | `.\build.ps1 android [args]` | `dist\Kaiji-release.apk`，約 55 MB，裡面有各種手機的程式碼。其他參數會傳給 `flutter build apk`：`.\build.ps1 android --split-per-abi` 會改成每種手機各一個 APK，每個約 20 MB（大部分手機用 `arm64-v8a` 那個）。 | Flutter 和 Android SDK。Flutter 會從 PATH 找，或用 `%USERPROFILE%\flutter`。 |
-| `.\build.ps1 all` | 兩個都產生。 | 兩邊的都要。 |
 
 如果 PowerShell 因為執行原則不肯執行這個指令碼，就改用 `powershell -ExecutionPolicy Bypass -File .\build.ps1`。
 
