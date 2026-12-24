@@ -3,6 +3,7 @@
     python .claude/skills/readme-pictures/scripts/compare.py NEW                 # with .asset
     python .claude/skills/readme-pictures/scripts/compare.py NEW --with OLD      # with another folder
     python .claude/skills/readme-pictures/scripts/compare.py NEW --with OLD --copy
+    python .claude/skills/readme-pictures/scripts/compare.py NEW --language zh-TW ...  # .asset/zh-TW
 
 NEW and OLD are folders of pictures with the same names. A picture is "the same" when no pixel
 differs, "noise" when none differs by more than a few steps of 255, and "changed" otherwise,
@@ -53,9 +54,14 @@ def difference(old, new):
 def main():
     parser = argparse.ArgumentParser(description="Compare newly taken pictures with older ones.")
     parser.add_argument("new", help="the folder the new pictures were saved in")
-    parser.add_argument("--with", dest="old", default=ASSET, help="the folder to compare them with (default .asset)")
+    parser.add_argument("--with", dest="old", help="the folder to compare them with (default .asset)")
     parser.add_argument("--copy", action="store_true", help="copy the changed and the new pictures into .asset")
+    parser.add_argument("--language", default="", help="the README's language: its pictures are in .asset/LANGUAGE")
     args = parser.parse_args()
+    kept = os.path.join(ASSET, args.language)
+    if args.copy:
+        os.makedirs(kept, exist_ok=True)
+    args.old = args.old or kept
 
     for folder in (args.new, args.old):
         if not os.path.isdir(folder):
@@ -85,8 +91,8 @@ def main():
             changed.append(name)
     if args.copy:
         for name in changed:
-            shutil.copy2(os.path.join(args.new, name), os.path.join(ASSET, name))
-            print(f"Copied {name} into {ASSET}")
+            shutil.copy2(os.path.join(args.new, name), os.path.join(kept, name))
+            print(f"Copied {name} into {kept}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 # KaiJi 開吉
 
+**English** · [繁體中文](README.zh-TW.md)
+
 ![Banner](.asset/banner.png)
 
 A monthly spending tracker for Windows 10/11 and Android. Put your income and spending on a calendar, including what's still to come like pay day and rent, and KaiJi shows what your balance will be on any day and how much you can still spend this month.
@@ -7,7 +9,7 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 
 ![KaiJi's Today page: what's left to spend this month, the balance, what's coming up and the balance chart](.asset/screenshot-today.png)
 
-> 💡 **Fun fact:** the name "KaiJi" comes from the Taiwanese Hokkien sound for 'spending money', which is just what the app is about: budgeting, and knowing what you can still spend. Where Chinese is read, the app's title is **KaiJi 開吉**: on a device that has Chinese among its languages, or whose region is Taiwan, China, Hong Kong, Macao or Singapore. Everywhere else it is **KaiJi**.
+> 💡 **Fun fact:** the name "KaiJi" comes from the Taiwanese Hokkien sound for 'spending money', which is just what the app is about: budgeting, and knowing what you can still spend. Where Chinese is read, the app's title is **KaiJi 開吉**: on a device that has Chinese among its languages, or whose region is Taiwan, China, Hong Kong, Macao or Singapore. Everywhere else it is **KaiJi**, unless you set the app itself to Chinese.
 
 ## Features
 
@@ -17,6 +19,7 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 - 📊 **Statistics** — Explore income, spending, and balances by category and date range, with a money-flow (Sankey) diagram; view entries and export CSV.
 - 🎯 **Estimator** — See when your balance will reach an amount, and try a purchase in installments against it before you make it.
 - 🧮 **Quick calculations** — Enter expressions like `120+35`, `3*45`, `1.5k`, or `3萬`.
+- 🌐 **Eight languages** — English, Deutsch, Español, Français, 繁體中文, 简体中文, 日本語 and 한국어, each with its own way of writing dates and amounts.
 - 📱 **Android companion** — Use the same pages and database; backups work across PC and Android.
 - 🔄 **Optional device sync** — Sync through your network’s PostgreSQL server; each device works offline.
 - 💾 **Backups** — Back up and restore in Settings; PC keeps daily copies for the last 10 days you use it.
@@ -46,11 +49,12 @@ The screenshots are in dark mode; KaiJi follows your light or dark setting, or y
 ## Quick start
 
 1. Get KaiJi running:
-   - **PC:** build it with `.\build.ps1` and start `dist\Kaiji\Kaiji.exe` (see [Build](#build)), or [run it from source](#run-from-source).
-   - **Phone:** build it with `.\build.ps1 android`, copy `dist\Kaiji-release.apk` to your phone and open it (Android asks you to allow installing apps from where you opened it), or install it over USB with `flutter install`.
+   - **PC:** download `Kaiji-…-windows.zip` from [Releases](https://github.com/EnderDragonEP/KaiJi/releases/latest), unzip it anywhere and start `Kaiji.exe` in its `Kaiji` folder.
+   - **Phone:** download `Kaiji-…-android.apk` from the same page on your phone and open it (Android asks you to allow installing apps from where you opened it).
+   - Or [run it from source](#run-from-source), or [build it](#build) yourself.
 2. The first time, a short setup asks for:
    - your **currency**;
-   - the **money you have today**, all your accounts together (KaiJi works out every other day's balance from it);
+   - the **money you have today**, all your accounts together (KaiJi works out the balance of all the other days from it);
    - your **monthly pay** and its day (optional);
    - a **savings goal** per month (optional).
 
@@ -59,7 +63,7 @@ The screenshots are in dark mode; KaiJi follows your light or dark setting, or y
 4. Add your spending as it happens: **Add expense** on Today (**Ctrl+N** anywhere on the PC, **+** on the phone).
 5. Check **Today** for what's left to spend this month. 🎉
 
-On the PC, the calendar takes the keyboard: the arrow keys move between days, Page Up/Down between months, Home goes to today and Enter (or a double-click) adds an entry. Right-click an entry, or click its **⋯** button, for everything else you can do with it. On the phone, long-press it or tap **⋯**.
+On the PC, the calendar takes the keyboard: the arrow keys move between days, Page Up/Down between months, Home goes to today and Enter (or a double-click) adds an entry. Right-click an entry, or click its **⋯** button, for everything else you can do with it. On the phone, long-press it or tap **⋮**.
 
 ## Left to spend
 
@@ -72,13 +76,13 @@ On the PC, the calendar takes the keyboard: the arrow keys move between days, Pa
 
 Spend about the daily amount and the daily amount stays the same; spend more and it drops for the rest of the month.
 
-The rest of the plan is in the same place. The **starting balance** is what you had at the start of a day, all accounts together; every other day's balance is worked out from it, and without one balances simply add up from your first entry. **Keep at least** is your minimum: KaiJi warns you when your balance is heading below it and never counts it as money to spend.
+The rest of the plan is in the same place. The **starting balance** is what you had at the start of a day, all accounts together; the balance of all the other days is worked out from it, and without one balances simply add up from your first entry. **Keep at least** is your minimum: KaiJi warns you when your balance is heading below it and never counts it as money to spend.
 
 ## Repeating entries
 
 A repeating entry falls on every date it repeats: daily, weekly, monthly or yearly, every N of those. One on the 31st falls on the last day of shorter months. It ends never, on a date, or after a number of times (12 monthly installments, say). A skipped date still counts toward that number, so the plan doesn't grow, and each date shows where it is ("5 of 12").
 
-On a date in the calendar (right-click, the **⋯** button, or a long-press on the phone):
+Pick a date in the calendar, then right-click the entry there, or click its **⋯** button (on the phone, long-press it or tap **⋮**):
 
 - **Edit this date only** – only that date changes.
 - **Edit this and later dates** – a raise or new rent: the old one ends the day before and the new one carries on, with the dates the old one skipped.
@@ -95,7 +99,18 @@ The **Estimator** page answers "when will I have NT$300,000?". Type the amount, 
 
 The answer is the first day your balance reaches the amount. Between pay day and the rent it can drop below again; KaiJi then also says from which day it stays above, which is the day after the last dip, once a whole year passes without another. The amount and the figure you typed are kept with your data, so they're in your backups and on your other devices.
 
-**Installments**, on the same page, tries a purchase before you make it. The price, a down payment, the number of monthly payments and the yearly interest (0 for interest-free installments) give each payment, the total and the interest. KaiJi then shows the lowest your balance gets while you're paying, in red when that's below your minimum, and how much later you'd reach your amount. **Add as repeating entry** opens the entry form filled in, ending after that many times. A payment is rounded up to a whole unit of your currency, so the total can come to a little more than the price.
+**Installments**, on the same page, tries a purchase before you make it. The price, a down payment, the number of monthly payments and the yearly interest (0 for interest-free installments) give each payment, the total and the interest. KaiJi then shows the lowest your balance gets while you're paying, in red when that's below your minimum, and how much later you'd reach your amount. **Add as repeating entry** opens the entry form filled in, ending after that many times. A payment is rounded up to the smallest unit your currency is shown with, so the total can come to a little more than the price.
+
+## Languages
+
+KaiJi speaks English, German, Spanish, French, Traditional and Simplified Chinese, Japanese and Korean. It starts in the first of your device's languages that it has. **Settings → Language** picks another one, for that device only: two devices that sync can each have their own.
+
+- **Amounts and dates** are written the way the language writes them: `NT$1,234.50` and `2026/10/30` in English, `1.234,50 NT$` and `30.10.2026` in German. In Spanish, amounts also follow your region (Mexico writes `$1,234.50`, Argentina `$ 1.234,50`), and so they do in German in Switzerland and Austria.
+- **Typing amounts** follows the language too. In German, Spanish or French, `12,50` is twelve and a half and `1.234` is one thousand two hundred and thirty-four; `12.50` from a number pad still works.
+- **The built-in categories** (Food, Transport, Salary…) are translated for as long as you don't rename them. Those you rename or add, and your notes, stay as you wrote them.
+- **CSV files** have their headings and words in the app's language; their dates and numbers are the same in every language, for a spreadsheet to read.
+
+The translations were written by an AI, and nobody who grew up with the languages has checked them yet. If something reads oddly, please [say so](https://github.com/EnderDragonEP/KaiJi/issues) or fix it: every text is in [translations/](Kaiji.Windows/kaiji_app/translations), by its English one. After a change there, `python Kaiji.Windows\tools\translations.py --write` checks it and brings the phone's copy up to date.
 
 ## Sync between your PC and phone
 
@@ -188,7 +203,7 @@ The server's side is in [sync.py](Kaiji.Windows/kaiji_app/sync.py) and [sync.dar
 - [x] Sync between devices through PostgreSQL
 - [ ] The entries table in Statistics on the phone
 - [ ] Automatic daily backups on the phone
-- [ ] Release builds: an installer for Windows and a signed APK
+- [ ] An installer for Windows, and an APK signed with a release key
 
 ## Where your stuff lives
 
@@ -198,14 +213,14 @@ Everything stays on your own devices, and on your server if you sync. The PC and
 | --- | --- | --- |
 | Your money: entries, repeating entries, categories, plan and currency | `%APPDATA%\Kaiji\kaiji.db` | `kaiji.db` in KaiJi's private storage |
 | Automatic backups | `%APPDATA%\Kaiji\backups\`: one for each of the last 10 days KaiJi ran, and one before every restore or before taking the server's data | – (Android's own backup includes KaiJi's data) |
-| Settings: theme, accent color, first day of the week, where to sync | `%APPDATA%\Kaiji\config.json` | KaiJi's app preferences |
+| Settings: language, theme, accent color, first day of the week, where to sync | `%APPDATA%\Kaiji\config.json` | KaiJi's app preferences |
 | The sync password | Windows Credential Manager, as `Kaiji/PostgreSQL` | the Android Keystore |
 
-**Settings → Your data → Open folder** opens the PC's folder. Theme, first day of the week and wallpaper colors belong to each device and aren't part of a backup.
+**Settings → Your data → Open folder** opens the PC's folder. Language, theme, colors and first day of the week belong to each device and aren't part of a backup.
 
 **Moving your data without sync:**
 
-- **Phone → PC:** on the phone, **Settings → Back up** shares a `.db` file (Drive, email, Nearby Share…). On the PC, **Settings → Restore** and pick it.
+- **Phone → PC:** on the phone, **Settings → Back up** shares a `.db` file (Drive, email, Quick Share…). On the PC, **Settings → Restore** and pick it.
 - **PC → phone:** on the PC, **Settings → Back up** (or copy `%APPDATA%\Kaiji\kaiji.db`). Get the file onto the phone, then **Settings → Restore**.
 
 A restore replaces everything on that device. The PC keeps a copy of what was there in the backups folder first; on the phone, **Undo** on the notice that follows puts it back.
@@ -216,7 +231,7 @@ Your data, backups and settings aren't in the program's files, so an update keep
 
 **Is there a new version?** KaiJi checks [Releases](https://github.com/EnderDragonEP/KaiJi/releases) each time it starts, and says so only when there's a newer one, with a **Download** button that opens its page. **Settings → About → Check for updates** checks right away, and **Check for updates when KaiJi starts** turns the start-up check off.
 
-- **PC, built exe:** close KaiJi, then replace the `Kaiji` folder's `Kaiji.exe` and `_internal\` with the new build's. Delete the old `_internal\` instead of copying over it, so no files from the old version stay mixed in.
+- **PC, the exe:** close KaiJi, then replace the `Kaiji` folder's `Kaiji.exe` and `_internal\` with those of the new download (or build). Delete the old `_internal\` instead of copying over it, so no files from the old version stay mixed in.
 - **PC, from source:** `git pull`, then run `pip install -r Kaiji.Windows\requirements.txt` again in case something new is needed.
 - **Phone:** install the new APK over the old one. Android keeps KaiJi's data.
 
@@ -225,7 +240,7 @@ The APK is signed with the debug key of the PC that built it (`%USERPROFILE%\.an
 ## Uninstalling
 
 - **PC:** delete the `Kaiji` folder (the built exe) or the repository (running from source). Your data stays in `%APPDATA%\Kaiji` until you delete that folder too. If sync is on, turn it off first so the saved password goes as well, or remove `Kaiji/PostgreSQL` from Windows Credential Manager.
-- **Phone:** uninstall KaiJi in Android's settings. That deletes its data and the saved password, so back up first if you want to keep them.
+- **Phone:** uninstall KaiJi in Android's settings. That deletes its data and the saved password, so back up first if you want to keep the data.
 - **Server:** `DROP DATABASE kaiji; DROP ROLE kaiji;` as the server's admin removes KaiJi from it.
 
 ## Offline and privacy
@@ -241,7 +256,7 @@ Backups and CSV exports go only where you send them.
 
 ### PC
 
-You need Python 3 (64-bit; KaiJi is developed with 3.12).
+You need Python 3 (64-bit; the released exe is built with 3.14).
 
 ```powershell
 git clone https://github.com/EnderDragonEP/KaiJi
@@ -302,7 +317,7 @@ python -m unittest discover Kaiji.Windows\tests     # KaiJi for Windows
 cd Kaiji.Mobile; flutter test                        # KaiJi for Android
 ```
 
-They cover the money logic (repeating dates, balances, left to spend, the Estimator's forecast and installments, amounts), the database, the screens of the phone app, and sync between two devices. The sync tests run against an in-memory stand-in for the server, and against a real PostgreSQL too when `KAIJI_TEST_PG` names a database made for testing (everything in its `kaiji` schema is deleted). For example, a throwaway one in Docker:
+They cover the money logic (repeating dates, balances, left to spend, the Estimator's forecast and installments, amounts), the languages (no text missing, amounts and dates in each), the database, the screens of the phone app, and sync between two devices. The sync tests run against an in-memory stand-in for the server, and against a real PostgreSQL too when `KAIJI_TEST_PG` names a database made for testing (everything in its `kaiji` schema is deleted). For example, a throwaway one in Docker:
 
 ```powershell
 docker run -d --rm --name kaiji-pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:17
@@ -323,12 +338,16 @@ Kaiji.Windows/            KaiJi for Windows (Python, PySide6-Fluent-Widgets)
     store.py              the SQLite database
     sync.py               sync through PostgreSQL (credentials.py keeps the password)
     money.py              amounts: parsing (with arithmetic) and formatting
+    updates.py            asks GitHub whether there is a newer version
+    lang.py               the app's language: its texts, and how it writes numbers
+    translations/         every text in the other seven languages, for the phone too
     name.py               the app's name: KaiJi, or KaiJi 開吉 where Chinese is read
     fluent.py             theme, accent and colors, and what QFluentWidgets doesn't have
     charts.py             the charts; also entry_list.py, dialogs.py, config.py, icons.py
-  tests/                  test_ledger.py, test_estimate.py, test_sync.py
-  tools/                  make_ico.py (the exe icon), make_screenshots.py and make_banner.py (the PC's pictures
-                          and the banner in this README)
+  tests/                  the money logic, the languages and translations, sync, the update check
+  tools/                  translations.py (finds what isn't translated, and writes the phone's copy),
+                          make_ico.py (the exe icon), make_screenshots.py and make_banner.py (the PC's
+                          pictures and the banner in this README)
 Kaiji.Mobile/             KaiJi for Android (Flutter): the same logic in Dart, file for file
 build.ps1                 builds the exe and the APK
 LICENSE                   GPL-3.0
@@ -342,6 +361,7 @@ CHANGELOG.md              what changed in each version
 
 - **Repeating dates aren't stored.** A repeating entry is a rule (a start, every N days, weeks, months or years, and an end), and the ledger works out its dates for whatever range is on screen. A skipped date is one the rule leaves out. "This and later dates" ends the rule the day before and starts a new one that keeps the skips from then on.
 - **One database, two apps.** `store.py` and `store.dart` make the same tables, so a `kaiji.db` from either app opens in the other. The phone's money logic is a port of `ledger.py`, and its tests are ports of `test_ledger.py`.
+- **English is the key.** A text is written in the code in English, as `tr("Balance now")`, and looked up under that in the translations; one that isn't there shows in English. A sentence is always one text with `{holes}` for its amounts and dates, never put together from pieces, because another language puts them in another order. A test reads the code of both apps and fails when a language lacks a text.
 - **Colors that tell apart.** Income, expenses and the balance are blue, orange and green everywhere (calendar dots, icons, charts), a set checked to stay distinguishable with color-vision deficiency in light and dark mode. Amounts always carry their + or − as well.
 - **The look.** The PC app is built with [PySide6-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets) (QFluentWidgets): the frameless window with Mica on Windows 11, the navigation pane, setting cards, date pickers, dialogs, menus and info bars all come from the library. The calendar and the charts are painted with its fonts and theme colors.
 

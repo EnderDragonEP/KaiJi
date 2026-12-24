@@ -70,6 +70,7 @@ Then:
 
 - Add `## [<name>] - <yyyy-mm-dd>` over the last version's section. If the file has `## [Unreleased]`, that heading stays, empty, and the new one goes over what was unreleased.
 - At the bottom, add `[<name>]: https://github.com/EnderDragonEP/KaiJi/compare/v<last>...v<name>` over the other links, and point `[Unreleased]`, if it is there, at `compare/v<name>...HEAD`.
+- What the README says changes in `README.zh-TW.md` too: it is the same document in Traditional Chinese, section by section.
 - In README.md, tick what is done in "To do" and take out of "Limitations" what the version lifts. `Kaiji.Mobile/README.md` says what is not on the phone yet, too.
 - If a page that the README's pictures show looks different than at `<last>` and its picture was not retaken, the `readme-pictures` skill says how.
 - Look for the last version's number written out: `git grep -n "<last>" -- README.md Kaiji.Mobile/README.md .github`. The issue templates give the current version as their example. Leave CHANGELOG.md's `keepachangelog.com/en/1.1.0/` alone: that is the format's version, not KaiJi's.
@@ -97,7 +98,9 @@ python -m unittest discover Kaiji.Windows\tests
 Push-Location Kaiji.Mobile; flutter analyze; flutter test; Pop-Location
 ```
 
-All clean, or no release. The tests that the first one skips need a real PostgreSQL (`KAIJI_TEST_PG`): run them too when sync changed since `<last>`. The README's "Tests" has a throwaway server in Docker for it.
+All clean, or no release. A text that some language lacks fails the first one (`test_translations.py`): `python Kaiji.Windows\tools\translations.py` lists what is missing. Translate it in `Kaiji.Windows\kaiji_app\translations\` for every language, run the tool with `--write` for the phone's copy, and look at the new texts in the app: a missing one shows in English, a badly translated one shows as it is.
+
+The tests that the first one skips need a real PostgreSQL (`KAIJI_TEST_PG`): run them too when sync changed since `<last>`. The README's "Tests" has a throwaway server in Docker for it.
 
 When `flutter` is not found, it is in `%USERPROFILE%\flutter\bin`.
 
@@ -132,6 +135,7 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"             # apk
 
 python .claude\skills\release\scripts\exe_version.py dist\Kaiji\Kaiji.exe   # the version inside the exe
 Test-Path dist\Kaiji\_internal\psycopg_binary.libs\libpq-*.dll              # True: the exe can sync
+(Get-ChildItem dist\Kaiji\_internal\kaiji_app\translations\*.json).Count     # 7: every language but English
 
 Get-FileHash dist\release\Kaiji-<name>-* -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }
 ```

@@ -35,6 +35,12 @@ widget tests that go through every page on a phone-sized screen in light and dar
 The launcher icons and `assets/kaiji.png` come from the desktop icon:
 `python tools/make_icons.py` (needs PySide6).
 
+The languages are the PC's: `lib/src/translations.g.dart` is written from
+`Kaiji.Windows/kaiji_app/translations/` by `python ../Kaiji.Windows/tools/translations.py --write`.
+Settings › *Language* picks one; until then the first of the phone's languages that KaiJi has is
+used. From Android 13 on, the phone's own settings can pick one for KaiJi too
+(`android/app/src/main/res/xml/locales_config.xml` lists them).
+
 The name is "KaiJi", and "KaiJi 開吉" where Chinese is read. In the app that is `lib/src/name.dart`,
 which goes by all of the phone's languages. Under the icon it is Android's choice among
 `android/app/src/main/res/values*/strings.xml`, which goes by the first of them.
@@ -46,7 +52,7 @@ Statistics.
 
 ## Moving your data between PC and phone
 
-- **Phone → PC**: Settings › *Back up* shares a `.db` file (Drive, email, Nearby Share…). On the
+- **Phone → PC**: Settings › *Back up* shares a `.db` file (Drive, email, Quick Share…). On the
   PC, Settings › *Restore* and pick it.
 - **PC → phone**: on the PC, Settings › *Back up* (or copy `%APPDATA%\Kaiji\kaiji.db`). Get the
   file onto the phone, then Settings › *Restore*.
@@ -63,7 +69,7 @@ Keystore, and Android's own backup leaves it out.
 
 ## Differences from the PC
 
-- Long-press an entry (or tap ⋯) for what the PC has on right-click: edit this date only, this
+- Long-press an entry (or tap ⋮) for what the PC has on right-click: edit this date only, this
   and later dates, all dates, skip, stop after this date, delete. Swipe the calendar sideways
   for another month.
 - Settings isn't in the navigation bar: the gear at the top right of Today, Statistics,
@@ -81,7 +87,8 @@ Keystore, and Android's own backup leaves it out.
 - `lib/src/` the logic, each a port of the desktop file it names: `money.dart` (money.py),
   `ledger.dart` (ledger.py), `estimate.dart` (estimate.py), `store.dart` (store.py, the same
   tables), `sync.dart` (sync.py, the same server tables), `app_state.dart` (the controller in
-  app.py), `name.dart` (name.py), plus `dates.dart` and `models.dart`.
+  app.py), `lang.dart` (lang.py) with `translations.g.dart`, `name.dart` (name.py), plus
+  `dates.dart` and `models.dart`.
 - `lib/src/ui/` the screens: `home.dart` (theme and navigation), `today_page.dart`,
   `calendar_page.dart`, `stats_page.dart`, `repeating_page.dart`, `estimator_page.dart`,
   `settings_page.dart` (with the categories and the first-run setup), `sync_page.dart` (sync's

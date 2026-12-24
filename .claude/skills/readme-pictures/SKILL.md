@@ -23,6 +23,8 @@ All eight screenshots show one made-up household on one day, 2026-10-30, in dark
 
 Neither tool needs a phone or an emulator, opens a window, or reads the KaiJi data of the PC it runs on. The top of each file says how it does that. The PC's tool needs PySide6 and PySide6-Fluent-Widgets, as the app does; the phone's needs Flutter.
 
+README.zh-TW.md shows the same eight in Traditional Chinese: `.asset/zh-TW/`, under the same names, by the same two tools with a language. The household's notes are in Chinese there; what they say is in both tools (`NOTES`, `notes`), and has to be the same in both.
+
 The banner is drawn from the app's own icon (`Kaiji.Windows/kaiji_app/icons.py`) and name (`name.py`, next to it); the tagline is in `make_banner.py`. It needs the fonts of Windows, and opens no window.
 
 The name in the pictures is the one in full, "KaiJi 開吉", which the app shows where Chinese is read: `make_screenshots.py` holds it there, whatever languages the PC has. The phone's pictures show no name.
@@ -30,6 +32,7 @@ The name in the pictures is the one in full, "KaiJi 開吉", which the app shows
 ## When
 
 - **A change to what a picture shows**: a page's layout, a card, a chart, a calendar tile, the navigation, an icon, a color, or a piece of text, on Today, Calendar, Statistics, Repeating or Estimator on the PC, or on Today, Calendar or Statistics on the phone. Retake the pictures of the pages the change is on, in the same piece of work as the change.
+- **A change to a translation** that a picture in that language shows: the pictures in it.
 - **A change to how the money is worked out**, when it changes a number the pictures show.
 - **A change to the household**: both copies of it, and then all eight pictures.
 - **A change to the icon** (`icons.py`): the banner, and the PC's five screenshots, which have it in the title bar. The phone's launcher icons and its logo are made from it too, by `python Kaiji.Mobile\tools\make_icons.py`; they are not README pictures, but belong to the same piece of work.
@@ -48,6 +51,17 @@ Push-Location Kaiji.Mobile; flutter test tools/screenshots.dart --dart-define=ou
 python .claude\skills\readme-pictures\scripts\compare.py <scratch>\phone
 python .claude\skills\readme-pictures\scripts\compare.py <scratch>\pc
 ```
+
+And the ones in Traditional Chinese, whenever the English ones of the same page are retaken:
+
+```powershell
+python Kaiji.Windows\tools\make_screenshots.py --out <scratch>\pc-zh-TW --language zh-TW
+Push-Location Kaiji.Mobile; flutter test tools/screenshots.dart --dart-define=out=<scratch>\phone-zh-TW --dart-define=language=zh-TW; Pop-Location
+python .claude\skills\readme-pictures\scripts\compare.py <scratch>\phone-zh-TW --language zh-TW
+python .claude\skills\readme-pictures\scripts\compare.py <scratch>\pc-zh-TW --language zh-TW
+```
+
+(Of these, the phone's need Noto Sans TC in `C:\Windows\Fonts`, which Windows 11 has.)
 
 The first takes a quarter of a minute, the second half a minute. `--only today calendar` takes some of the PC's; the phone's are always all three.
 
@@ -82,6 +96,7 @@ Read each changed picture, the whole of it. A picture goes into a public reposit
 - **The made-up household, and no other.** Rent NT$16,000, Salary NT$48,000, Friday 2026/10/30, and NT$300,000 to reach in the Estimator (on 2028/04/05). Any other name, amount or date means the app read something else, and the only other thing on this PC is somebody's real money: stop, and do not keep the picture.
 - **The same household in both apps.** Today says NT$7,526 left to spend on the PC and on the phone, and Statistics the same totals. If they differ, the two copies of the household have drifted apart, or the two apps work something out differently, which is a bug to tell the user about.
 - **The right scene**: what the README's alt text says is in the picture is there, and nothing was mid-way (a page still sliding in, a chart not drawn yet, a notice across the top).
+- **In a Chinese picture, nothing in English** but names (KaiJi, NT$, Netflix, Uniqlo): an English word there is a text that was not translated, or a note that `NOTES` lacks.
 - **Text is text.** On the phone, letters and icons, not boxes: a box is a font that did not load. On the PC, "KaiJi 開吉" in the title bar, 開吉 in a plain sans-serif like the rest, and letters with gray edges, not colored ones. The icon next to it, and in the banner, is a white 開 on green.
 - **KaiJi green** on the PC's buttons and navigation, not this PC's accent color.
 
