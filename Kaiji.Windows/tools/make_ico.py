@@ -19,7 +19,7 @@ def png_bytes(size):
 
 
 def main(out):
-    QGuiApplication(sys.argv[:1])   # fonts need a GUI application
+    QGuiApplication(sys.argv[:1])   # pixmaps need a GUI application
     images = [png_bytes(s) for s in SIZES]
     # ICONDIR, then one ICONDIRENTRY per image, then the PNG data (Vista+ PNG-in-ICO)
     offset = 6 + 16 * len(images)

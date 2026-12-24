@@ -5,8 +5,8 @@ nothing, so that the page shows through.
 
 Into a folder to look at it in first, as with the screenshots (.claude/skills/readme-pictures
 says how they are checked and kept). The icon is the app's own (kaiji_app/icons.py) and the name
-the app's own (kaiji_app/name.py). The letters are filled outlines, as the icon's 開 is: their
-edges are smoothed in grays on any PC.
+the app's own (kaiji_app/name.py). The letters are filled outlines rather than drawn as text:
+their edges are smoothed in grays on any PC.
 
 It needs the fonts of Windows (Segoe UI, Microsoft JhengHei), so it runs on Windows, and without
 QT_QPA_PLATFORM=offscreen, which doesn't see them. No window opens.
@@ -21,11 +21,11 @@ from PySide6.QtGui import (  # noqa: E402
     QColor, QFont, QFontDatabase, QFontMetricsF, QGuiApplication, QImage, QPainter, QPainterPath, QTransform)
 
 from kaiji_app import name  # noqa: E402
-from kaiji_app.icons import BOTTOM, FONT, make_pixmap  # noqa: E402
+from kaiji_app.icons import BOTTOM, make_pixmap  # noqa: E402
 
 FILE = "banner.png"
 WIDTH, HEIGHT = 1760, 400
-LATIN = "Segoe UI"
+LATIN, HAN = "Segoe UI", "Microsoft JhengHei"
 NAME = name.CHINESE_NAME
 TAGLINE = "Your money, on a calendar that looks ahead."
 GREEN = QColor("#1BAF7A")          # the balance line's green: fluent.py, make_screenshots.py
@@ -38,7 +38,7 @@ CHINESE = 13 / 14                  # Chinese characters fill their square: this 
 
 
 def outline(text, size, left, base):
-    """The text as one shape: Latin letters in Segoe UI, Chinese characters in the icon's font.
+    """The text as one shape: Latin letters in Segoe UI, Chinese characters in Microsoft JhengHei.
     Laid out at twice the size and halved, since a font's size in pixels is a whole number."""
     path = QPainterPath()
     path.setFillRule(Qt.WindingFill)   # strokes overlap; even-odd would cut holes where they cross
@@ -46,7 +46,7 @@ def outline(text, size, left, base):
     for ch in text + "\0":             # the \0 ends the last run
         if run and (ch == "\0" or (ord(ch) < 0x2E80) != (ord(run[0]) < 0x2E80)):
             latin = ord(run[0]) < 0x2E80
-            font = QFont(LATIN if latin else FONT)
+            font = QFont(LATIN if latin else HAN)
             font.setBold(True)
             font.setPixelSize(round(size * 2 * (1 if latin else CHINESE)))
             path.addText(x, 0, font, run)
@@ -70,7 +70,7 @@ def draw():
 
 def main(folder):
     QGuiApplication(sys.argv[:1])   # fonts need a GUI application
-    missing = [family for family in (LATIN, FONT) if family not in QFontDatabase.families()]
+    missing = [family for family in (LATIN, HAN) if family not in QFontDatabase.families()]
     if missing:
         sys.exit(f"{' and '.join(missing)} isn't available to Qt here: run this on Windows, without QT_QPA_PLATFORM")
     os.makedirs(folder, exist_ok=True)

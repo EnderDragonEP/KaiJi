@@ -97,7 +97,7 @@ Read each changed picture, the whole of it. A picture goes into a public reposit
 - **The same household in both apps.** Today says NT$7,526 left to spend on the PC and on the phone, and Statistics the same totals. If they differ, the two copies of the household have drifted apart, or the two apps work something out differently, which is a bug to tell the user about.
 - **The right scene**: what the README's alt text says is in the picture is there, and nothing was mid-way (a page still sliding in, a chart not drawn yet, a notice across the top).
 - **In a Chinese picture, nothing in English** but names (KaiJi, NT$, Netflix, Uniqlo): an English word there is a text that was not translated, or a note that `NOTES` lacks.
-- **Text is text.** On the phone, letters and icons, not boxes: a box is a font that did not load. On the PC, "KaiJi 開吉" in the title bar, 開吉 in a plain sans-serif like the rest, and letters with gray edges, not colored ones. The icon next to it, and in the banner, is a white 開 on green.
+- **Text is text.** On the phone, letters and icons, not boxes: a box is a font that did not load. On the PC, "KaiJi 開吉" in the title bar, 開吉 in a plain sans-serif like the rest, and letters with gray edges, not colored ones. The icon next to it, and in the banner, is a white calendar on green, with a gold dot on its page.
 - **KaiJi green** on the PC's buttons and navigation, not this PC's accent color.
 
 When something is wrong, fix the scene or the app and take it again. Say in the report what was looked at.
