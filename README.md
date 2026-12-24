@@ -9,7 +9,7 @@ No account and no cloud: your data stays on your own devices, and they can sync 
 
 ![KaiJi's Today page: what's left to spend this month, the balance, what's coming up and the balance chart](.asset/screenshot-today.png)
 
-> 💡 **Fun fact:** the name "KaiJi" comes from the Taiwanese Hokkien sound for 'spending money', which is just what the app is about: budgeting, and knowing what you can still spend. Where Chinese is read, the app's title is **KaiJi 開吉**: on a device that has Chinese among its languages, or whose region is Taiwan, China, Hong Kong, Macao or Singapore. Everywhere else it is **KaiJi**, unless you set the app itself to Chinese.
+> 💡 **Fun fact:** the name "KaiJi" comes from the Taiwanese Hokkien sound for 'spending money', which is just what the app is about: budgeting, and knowing what you can still spend.
 
 ## Features
 
