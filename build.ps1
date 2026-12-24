@@ -20,10 +20,13 @@ function Build-Exe([string[]]$extra) {
     $unused = 'numpy', 'scipy', 'PIL', 'colorthief', 'torch', 'tkinter'
     pyinstaller --noconfirm --windowed --name Kaiji --icon "$here\build\Kaiji.ico" `
         --collect-submodules kaiji_app --collect-all psycopg_binary `
+        --add-data "$here\Kaiji.Windows\kaiji_app\translations;kaiji_app\translations" `
         --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtQuick `
         @($unused | ForEach-Object { '--exclude-module', $_ }) `
         @extra Kaiji.Windows\Kaiji.pyw
     if ($LASTEXITCODE) { throw "PyInstaller failed" }
+    # without them the exe starts all the same, but only in English
+    if (-not (Test-Path dist\Kaiji\_internal\kaiji_app\translations\*.json)) { throw "The translations aren't in the exe" }
     # the licenses go with the exe
     Copy-Item LICENSE, THIRD_PARTY_NOTICES.md dist\Kaiji -Force
 }

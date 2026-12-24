@@ -2,6 +2,9 @@
 
     python Kaiji.Windows/tools/make_screenshots.py --out FOLDER
     python Kaiji.Windows/tools/make_screenshots.py --out FOLDER --only today calendar
+    python Kaiji.Windows/tools/make_screenshots.py --out FOLDER --language zh-TW
+
+With a language, they are the pictures of the README in that language, .asset/LANGUAGE/.
 
 They are pictures of the app itself, as it is in the working tree: its window, 1320 x 880, with
 one page after the other opened in it. So that they come out the same another day:
@@ -58,11 +61,27 @@ def hold_today():
     datetime.date = Day
 
 
-def hold_name():
-    """Makes the app's titles say its name in full, as they do where Chinese is read. To be called
-    before the rest of the app is imported: each file takes the title from config as it is then."""
-    from kaiji_app import config, name
-    config.APP_TITLE = name.CHINESE_NAME
+def hold_language(language):
+    """Makes the app speak this language, and its titles say its name in full, as they do where
+    Chinese is read, whatever languages this PC has."""
+    from kaiji_app import lang, name
+    name.device = lambda: (["zh-TW"], "TW")
+    lang.use(language)
+
+
+# What the household writes in another language: the notes of sample(), by their English
+NOTES = {"zh-TW": {"Salary": "薪水", "Rent": "房租", "Phone bill": "電話費", "Insurance": "保險費",
+                   "Laptop": "筆電", "Lunch": "午餐", "Coffee": "咖啡", "MRT": "捷運", "Groceries": "買菜",
+                   "Dinner with friends": "朋友聚餐", "Shoe refund": "退鞋款", "Train to Tainan": "台南車票"}}
+
+
+def translate(store, language):
+    """The notes of the household in its own language; Kaiji.Mobile/tools/screenshots.dart has the
+    same ones."""
+    for table in ("entries", "rules"):
+        store.db.executemany(f"UPDATE {table} SET note = ? WHERE note = ?",
+                             [(own, english) for english, own in NOTES.get(language, {}).items()])
+    store.db.commit()
 
 
 def sample(store):
@@ -119,6 +138,7 @@ def main():
                         help="the folder to save them in: one to look at them in, before any replaces the README's")
     parser.add_argument("--only", nargs="+", choices=list(SCENES), metavar="SCENE",
                         help=f"take only these ({', '.join(SCENES)})")
+    parser.add_argument("--language", default="en", help="the app's language: en, zh-TW...")
     args = parser.parse_args()
 
     # Before the app is imported: where it keeps its data, what day it is, what it is called, and
@@ -128,15 +148,15 @@ def main():
     os.environ.update(QT_ENABLE_HIGHDPI_SCALING="0", QT_SCALE_FACTOR="1", QT_FONT_DPI="96")
     hold_today()
     sys.path.insert(0, os.path.join(ROOT, "Kaiji.Windows"))
-    hold_name()
+    hold_language(args.language)
 
     from PySide6.QtCore import QEventLoop, Qt, QTimer
     from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QApplication
 
-    from kaiji_app import fluent
+    from kaiji_app import fluent, lang
     from kaiji_app.app import Kaiji
-    from kaiji_app.config import APP_NAME, APP_TITLE, DB_PATH, Settings
+    from kaiji_app.config import APP_NAME, DB_PATH, Settings
     from kaiji_app.store import Store
 
     def wait(milliseconds):
@@ -149,13 +169,14 @@ def main():
         sys.exit(f"The app would keep its data in {DB_PATH}, not in the temporary folder: nothing was done.")
 
     QApplication.setApplicationName(APP_NAME)
-    QApplication.setApplicationDisplayName(APP_TITLE)
+    QApplication.setApplicationDisplayName(lang.app_title())
     qapp = QApplication(sys.argv[:1])
     settings = Settings(theme="dark", accent_color=GREEN, welcomed=True, check_updates=False)
     fluent.setup(qapp, settings)
     store = Store(DB_PATH)
     try:
         sample(store)
+        translate(store, args.language)
         window = Kaiji(qapp, settings, store).window
         window.setMicaEffectEnabled(False)               # Mica is the desktop showing through
         window.setAttribute(Qt.WA_DontShowOnScreen)      # laid out and painted, but not on the desktop

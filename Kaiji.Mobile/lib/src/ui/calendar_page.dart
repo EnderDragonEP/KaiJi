@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../dates.dart';
+import '../lang.dart';
 import '../models.dart';
 import '../money.dart' as money;
 import 'actions.dart';
@@ -50,15 +51,15 @@ class CalendarPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
           child: Row(children: [
             Expanded(
-              child: Text('${months[day.month - 1]} ${day.year}',
+              child: Text(fmtMonth(day.year, day.month),
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
             ),
             IconButton(
                 icon: const Icon(Icons.today_outlined),
-                tooltip: 'Go to today',
+                tooltip: tr('Go to today'),
                 onPressed: day == now ? null : () => onDay(now)),
-            IconButton(icon: const Icon(Icons.chevron_left), tooltip: 'Previous month', onPressed: () => step(-1)),
-            IconButton(icon: const Icon(Icons.chevron_right), tooltip: 'Next month', onPressed: () => step(1)),
+            IconButton(icon: const Icon(Icons.chevron_left), tooltip: tr('Previous month'), onPressed: () => step(-1)),
+            IconButton(icon: const Icon(Icons.chevron_right), tooltip: tr('Next month'), onPressed: () => step(1)),
           ]),
         ),
         Row(children: [
@@ -66,7 +67,7 @@ class CalendarPage extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(left: 6, bottom: 4),
-                child: Text(weekdaysShort[(c + state.weekStart) % 7],
+                child: Text(weekdayShort((c + state.weekStart) % 7 + 1),
                     style: text.labelSmall?.copyWith(color: secondaryText(context))),
               ),
             ),
@@ -122,7 +123,7 @@ class _DayCell extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(money.compact(cents, sign: true), style: text.labelSmall?.copyWith(color: ink, height: 1.2)),
+              child: Text(money.tight(cents, sign: true), style: text.labelSmall?.copyWith(color: ink, height: 1.2)),
             ),
           ),
         ]);
@@ -154,15 +155,19 @@ class _DayCell extends StatelessWidget {
                       )),
                 ),
                 if (inMonth) ...[
-                  if (info.income > 0) amount(info.income, 'income'),
-                  if (info.expense > 0) amount(-info.expense, 'expense'),
-                  const Spacer(),
+                  // both amounts, smaller where a narrow phone's tile hasn't the height for them
+                  Expanded(
+                    child: Column(children: [
+                      if (info.income > 0) Flexible(child: amount(info.income, 'income')),
+                      if (info.expense > 0) Flexible(child: amount(-info.expense, 'expense')),
+                    ]),
+                  ),
                   if (showBalance)
                     Align(
                       alignment: Alignment.centerRight,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text((future ? '≈' : '') + money.compact(info.balance),
+                        child: Text((future ? '≈' : '') + money.tight(info.balance),
                             style: text.labelSmall?.copyWith(
                                 fontSize: 10, color: low ? critical(context) : tertiaryText(context))),
                       ),
@@ -205,19 +210,23 @@ class _DayPanel extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(fmtLong(day), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
           Wrap(children: [
-            if (day == now) chip('Today') else if (day.isAfter(now) && info.items.isNotEmpty) chip('Planned'),
+            if (day == now)
+              chip(tr('Today##the day'))
+            else if (day.isAfter(now) && info.items.isNotEmpty)
+              chip(tr('Planned')),
             if (info.balance < 0)
-              chip('Overdrawn', bad: true)
+              chip(tr('Overdrawn'), bad: true)
             else if (info.balance < floor)
-              chip('Below your minimum', bad: true),
+              chip(tr('Below your minimum'), bad: true),
           ]),
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: Row(children: [
-              if (info.income > 0) Expanded(child: _Figure('Income', money.fmt(info.income, sign: true))),
-              if (info.expense > 0) Expanded(child: _Figure('Expenses', money.fmt(-info.expense))),
+            // the amounts in line, also where a caption takes two lines
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (info.income > 0) Expanded(child: _Figure(tr('Income'), money.fmt(info.income, sign: true))),
+              if (info.expense > 0) Expanded(child: _Figure(tr('Expenses'), money.fmt(-info.expense))),
               Expanded(
-                child: _Figure(day.isAfter(now) ? 'Projected balance' : 'Balance at day end',
+                child: _Figure(day.isAfter(now) ? tr('Projected balance') : tr('Balance at day end'),
                     (day.isAfter(now) ? '≈ ' : '') + money.fmt(info.balance),
                     color: info.balance < floor ? critical(context) : null),
               ),
@@ -227,7 +236,8 @@ class _DayPanel extends StatelessWidget {
           if (info.items.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
-              child: Text('Nothing on this day. Tap + to add an entry.', style: TextStyle(color: secondaryText(context))),
+              child: Text(tr('Nothing on this day. Tap + to add an entry.'),
+                  style: TextStyle(color: secondaryText(context))),
             )
           else
             for (final item in info.items)
@@ -271,28 +281,36 @@ class _MonthCard extends StatelessWidget {
     if (plan.status == 'past') {
       if (plan.goal != 0) {
         final short = plan.goal - plan.net;
-        fourth = ('Savings goal', short <= 0 ? 'Met' : 'Short by ${money.fmt(short)}',
-            short <= 0 ? null : series(context, 'caution'));
+        fourth = (
+          tr('Savings goal'),
+          short <= 0
+              ? tr('Met##the savings goal was reached')
+              : tr('Short by {amount}##of the savings goal', {'amount': money.fmt(short)}),
+          short <= 0 ? null : series(context, 'caution'),
+        );
       } else {
-        fourth = ('Spent per day', money.fmt(plan.expense ~/ (daysBetween(plan.start, plan.end) + 1)), null);
+        fourth = (tr('Spent per day'), money.fmt(plan.expense ~/ (daysBetween(plan.start, plan.end) + 1)), null);
       }
     } else {
       fourth = (
-        'Left to spend',
-        money.fmt(plan.left) + (plan.left > 0 && plan.daysLeft > 1 ? ' · ${money.fmt(plan.perDay)}/day' : ''),
+        tr('Left to spend'),
+        plan.left > 0 && plan.daysLeft > 1
+            ? tr('{amount} · {daily}/day##left to spend in all, and for each day',
+                {'amount': money.fmt(plan.left), 'daily': money.fmt(plan.perDay)})
+            : money.fmt(plan.left),
         plan.left < 0 ? critical(context) : null,
       );
     }
     final cells = [
-      ('Income', money.fmt(plan.income), null),
-      ('Expenses', money.fmt(plan.expense), null),
-      ('Net', money.fmt(plan.net, sign: true), null),
+      (tr('Income'), money.fmt(plan.income), null),
+      (tr('Expenses'), money.fmt(plan.expense), null),
+      (tr('Net##income minus expenses'), money.fmt(plan.net, sign: true), null),
       fourth,
-      ('Balance at start', money.fmt(plan.opening), null),
-      ('Balance at end', approx + money.fmt(plan.closing), null),
+      (tr('Balance at start##of the month'), money.fmt(plan.opening), null),
+      (tr('Balance at end##of the month'), approx + money.fmt(plan.closing), null),
     ];
     return SectionCard(
-      title: '${months[plan.start.month - 1]} ${plan.start.year}',
+      title: fmtMonth(plan.start.year, plan.start.month),
       child: Column(children: [
         for (var i = 0; i < cells.length; i += 2)
           Row(children: [

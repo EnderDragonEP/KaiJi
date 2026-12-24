@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:sqflite_common/sqlite_api.dart';
 
 import 'dates.dart';
+import 'lang.dart';
 import 'models.dart';
 
 const _schema = [
@@ -71,6 +72,8 @@ final syncSchema = [
         '${_noted('meta', '$row.key')} END',
 ];
 
+/// In the database a built-in category has its English name in every language, so devices in
+/// different languages can share it; [categoryName] is what a page shows.
 const defaultCategories = [
   ('expense', 'Food', 'CAFE'), ('expense', 'Transport', 'BUS'),
   ('expense', 'Shopping', 'SHOPPING_CART'), ('expense', 'Housing', 'HOME'),
@@ -82,6 +85,13 @@ const defaultCategories = [
   ('income', 'Investments', 'MARKET'), ('income', 'Side income', 'DEVELOPER_TOOLS'),
   ('income', 'Gifts', 'HEART'), ('income', 'Refunds', 'CANCEL'), ('income', 'Other', 'TAG'),
 ];
+const salary = 'Salary##category';
+final _builtIn = {for (final (kind, english, _) in defaultCategories) (kind, english)};
+
+/// A category's name for a page: a built-in one that wasn't renamed is in the app's language, any
+/// other as it was written.
+String categoryName(String kind, String saved) =>
+    _builtIn.contains((kind, saved)) ? tr('$saved##category') : saved;
 
 /// Everything in the database, loaded at once: a household's entries fit in memory easily, and
 /// the screens then compute synchronously.
@@ -325,9 +335,9 @@ class Store {
         for (final r in await other.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"))
           r['name'] as String,
       };
-      if (!names.containsAll(tables)) throw const FormatException("This file isn't a KaiJi backup.");
+      if (!names.containsAll(tables)) throw FormatException(tr("This file isn't a KaiJi backup."));
     } on DatabaseException {
-      throw const FormatException("This file isn't a KaiJi backup.");
+      throw FormatException(tr("This file isn't a KaiJi backup."));
     } finally {
       await other.close();
     }

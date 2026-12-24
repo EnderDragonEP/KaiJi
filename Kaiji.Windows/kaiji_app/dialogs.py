@@ -15,16 +15,19 @@ from qfluentwidgets import (
     getFont,
 )
 
-from . import money, sync
-from .config import APP_TITLE
+from . import lang, money, sync
 from .fluent import AmountEdit, category_icon, literal, secondary, tertiary, tone
-from .ledger import FREQ_UNITS, add_months, describe_rule, fmt_date, last_date, month_bounds
-from .store import Rule
+from .lang import mark, tr, trn
+from .ledger import (
+    add_months, fmt_date, fmt_short, last_date, month_bounds, ordinal, picker_format, weekday_name,
+)
+from .store import SALARY, Rule
 
-REPEATS = [(None, "Doesn't repeat"), ("day", "Daily"), ("week", "Weekly"), ("month", "Monthly"),
-           ("year", "Yearly")]
-ENDS = [(None, "Never"), ("date", "On a date"), ("times", "After")]
-DECIMALS = [(0, "No decimals (1,234)"), (2, "Two decimals (1,234.56)")]
+REPEATS = [(None, mark("Doesn't repeat")), ("day", mark("Daily")), ("week", mark("Weekly")),
+           ("month", mark("Monthly")), ("year", mark("Yearly"))]
+ENDS = [(None, mark("Never##when a repeating entry ends")),
+        ("date", mark("On a date##when a repeating entry ends")),
+        ("times", mark("After##when a repeating entry ends: before a number box, as in after 12 times"))]
 ICONS = ["CAFE", "CALORIES", "SHOPPING_CART", "BUS", "CAR", "TRAIN", "AIRPLANE", "HOME", "DOCUMENT",
          "WIFI", "PHONE", "BRIGHTNESS", "GAME", "MOVIE", "MUSIC", "HEADPHONE", "HEART", "VPN",
          "EDUCATION", "LIBRARY", "PEOPLE", "BASKETBALL", "CAMERA", "PALETTE", "CUT", "BROOM", "LEAF",
@@ -51,19 +54,116 @@ def hint(caption, text, critical=False):
     caption.setText(text)
 
 
+def heading(text):
+    """The title of a dialog that doesn't grow: one too long for a line goes on in a second."""
+    title = SubtitleLabel(text)
+    title.setWordWrap(True)
+    return title
+
+
 def picker(day=None):
     p = CalendarPicker()
-    p.setDateFormat("yyyy/MM/dd")
+    p.setDateFormat(picker_format())
     if day:
         p.setDate(QDate(day))
     return p
 
 
-def confirm(window, title, content, yes="Delete"):
+def decimal_choices():
+    return [(0, tr("No decimals ({example})", example=lang.localize("1,234"))),
+            (2, tr("Two decimals ({example})", example=lang.localize("1,234.56")))]
+
+
+def confirm(window, title, content, yes=None):
+    """A question with Cancel and one other button: Delete, unless given."""
     box = MessageBox(title, content, window)
-    box.yesButton.setText(yes)
-    box.cancelButton.setText("Cancel")
+    box.yesButton.setText(yes or tr("Delete"))
+    box.cancelButton.setText(tr("Cancel"))
+    # the box is made as wide as its text, which can be too narrow for the two buttons
+    button = max(b.sizeHint().width() for b in (box.yesButton, box.cancelButton))
+    box.widget.setFixedWidth(max(box.widget.width(), 2 * button + 60))
     return bool(box.exec())
+
+
+def repeat_sentence(rule):
+    """What the dialog says about a repeating entry: "Every month on the 5th, from 2026/10/05, 12
+    times: the last is on 2027/09/05." Each kind is written out, so that it can be translated."""
+    n, first = max(1, rule.every), rule.start
+    short = rule.freq == "month" and first.day > 28          # a day that some months don't have
+    v = {"weekday": weekday_name(first), "day": ordinal(first.day), "date": fmt_short(first),
+         "start": fmt_date(first)}
+    if rule.times == 1:
+        if rule.freq == "day":
+            return trn(n, "Every day, from {start}, just once.",
+                       "Every {n} days, from {start}, just once.", **v)
+        if rule.freq == "week":
+            return trn(n, "Every week on {weekday}, from {start}, just once.",
+                       "Every {n} weeks on {weekday}, from {start}, just once.", **v)
+        if rule.freq == "year":
+            return trn(n, "Every year on {date}, from {start}, just once.",
+                       "Every {n} years on {date}, from {start}, just once.", **v)
+        if short:
+            return trn(n, "Every month on the {day} (or the last day of shorter months), from {start}, "
+                          "just once.",
+                       "Every {n} months on the {day} (or the last day of shorter months), from {start}, "
+                       "just once.", **v)
+        return trn(n, "Every month on the {day}, from {start}, just once.",
+                   "Every {n} months on the {day}, from {start}, just once.", **v)
+    if rule.times:
+        v |= {"times": lang.number(rule.times), "last": fmt_date(last_date(rule))}
+        if rule.freq == "day":
+            return trn(n, "Every day, from {start}, {times} times: the last is on {last}.",
+                       "Every {n} days, from {start}, {times} times: the last is on {last}.", **v)
+        if rule.freq == "week":
+            return trn(n, "Every week on {weekday}, from {start}, {times} times: the last is on {last}.",
+                       "Every {n} weeks on {weekday}, from {start}, {times} times: the last is on "
+                       "{last}.", **v)
+        if rule.freq == "year":
+            return trn(n, "Every year on {date}, from {start}, {times} times: the last is on {last}.",
+                       "Every {n} years on {date}, from {start}, {times} times: the last is on "
+                       "{last}.", **v)
+        if short:
+            return trn(n, "Every month on the {day} (or the last day of shorter months), from {start}, "
+                          "{times} times: the last is on {last}.",
+                       "Every {n} months on the {day} (or the last day of shorter months), from {start}, "
+                       "{times} times: the last is on {last}.", **v)
+        return trn(n, "Every month on the {day}, from {start}, {times} times: the last is on {last}.",
+                   "Every {n} months on the {day}, from {start}, {times} times: the last is on "
+                   "{last}.", **v)
+    if rule.until:
+        v["end"] = fmt_date(rule.until)
+        if rule.freq == "day":
+            return trn(n, "Every day, from {start} until {end}.",
+                       "Every {n} days, from {start} until {end}.", **v)
+        if rule.freq == "week":
+            return trn(n, "Every week on {weekday}, from {start} until {end}.",
+                       "Every {n} weeks on {weekday}, from {start} until {end}.", **v)
+        if rule.freq == "year":
+            return trn(n, "Every year on {date}, from {start} until {end}.",
+                       "Every {n} years on {date}, from {start} until {end}.", **v)
+        if short:
+            return trn(n, "Every month on the {day} (or the last day of shorter months), from {start} "
+                          "until {end}.",
+                       "Every {n} months on the {day} (or the last day of shorter months), from {start} "
+                       "until {end}.", **v)
+        return trn(n, "Every month on the {day}, from {start} until {end}.",
+                   "Every {n} months on the {day}, from {start} until {end}.", **v)
+    if rule.freq == "day":
+        return trn(n, "Every day, from {start}, with no end date.",
+                   "Every {n} days, from {start}, with no end date.", **v)
+    if rule.freq == "week":
+        return trn(n, "Every week on {weekday}, from {start}, with no end date.",
+                   "Every {n} weeks on {weekday}, from {start}, with no end date.", **v)
+    if rule.freq == "year":
+        return trn(n, "Every year on {date}, from {start}, with no end date.",
+                   "Every {n} years on {date}, from {start}, with no end date.", **v)
+    if short:
+        return trn(n, "Every month on the {day} (or the last day of shorter months), from {start}, "
+                      "with no end date.",
+                   "Every {n} months on the {day} (or the last day of shorter months), from {start}, "
+                   "with no end date.", **v)
+    return trn(n, "Every month on the {day}, from {start}, with no end date.",
+               "Every {n} months on the {day}, from {start}, with no end date.", **v)
 
 
 class EntryDialog(MessageBoxBase):
@@ -74,10 +174,20 @@ class EntryDialog(MessageBoxBase):
     "later" (a repeating entry from one date on); "date" (one date of a repeating entry)."""
 
     SCOPES = {
-        "series": "Changes apply to every date, past ones too. To change only from some date on "
-                  "(a raise, new rent), right-click that date in the calendar.",
-        "later": "Dates before this one stay as they were.",
-        "date": "Only this date changes; the other dates stay as they are.",
+        "series": mark("Changes apply to every date, past ones too. To change only from some date on "
+                       "(a raise, new rent), find that date in the calendar and right-click this entry there."),
+        "later": mark("Dates before this one stay as they were."),
+        "date": mark("Only this date changes; the other dates stay as they are."),
+    }
+    TITLES = {
+        ("new", "expense"): mark("Add expense"), ("new", "income"): mark("Add income"),
+        ("entry", "expense"): mark("Edit expense"), ("entry", "income"): mark("Edit income"),
+        ("series", "expense"): mark("Edit repeating expense"),
+        ("series", "income"): mark("Edit repeating income"),
+        ("later", "expense"): mark("Change repeating expense##from one date on"),
+        ("later", "income"): mark("Change repeating income##from one date on"),
+        ("date", "expense"): mark("Edit one expense date##one date of a repeating expense"),
+        ("date", "income"): mark("Edit one income date##one date of a repeating income"),
     }
 
     def __init__(self, window, app, mode="new", day=None, kind="expense", values=None):
@@ -92,15 +202,15 @@ class EntryDialog(MessageBoxBase):
 
         self.title = SubtitleLabel("")
         self.kinds = SegmentedWidget()
-        self.kinds.addItem("expense", "Expense", lambda: self._set_kind("expense"))
-        self.kinds.addItem("income", "Income", lambda: self._set_kind("income"))
+        self.kinds.addItem("expense", tr("Expense##one entry"), lambda: self._set_kind("expense"))
+        self.kinds.addItem("income", tr("Income##one entry"), lambda: self._set_kind("income"))
         head = QHBoxLayout()
         head.addWidget(self.title)
         head.addStretch(1)
         head.addWidget(self.kinds)
         self.viewLayout.addLayout(head)
         if mode in self.SCOPES:
-            scope = tertiary(CaptionLabel(self.SCOPES[mode]))
+            scope = tertiary(CaptionLabel(tr(self.SCOPES[mode])))
             scope.setWordWrap(True)
             self.viewLayout.addWidget(scope)
 
@@ -109,11 +219,11 @@ class EntryDialog(MessageBoxBase):
         self.amount.setFixedHeight(40)
         self.amount.set_value(v.get("amount"))
         self.amount.valueChanged.connect(self._amount_changed)
-        self.amount_hint = tertiary(CaptionLabel("Arithmetic works too: 120+35, 3*45, 1.5k"))
+        self.amount_hint = tertiary(CaptionLabel(self._arithmetic()))
         amount_row = QHBoxLayout()
         amount_row.setSpacing(8)
-        amount_row.addWidget(BodyLabel(money.symbol()))
         amount_row.addWidget(self.amount, 1)
+        amount_row.insertWidget(1 if lang.numbers().after else 0, BodyLabel(money.symbol()))
 
         self.pills = QWidget()
         self.flow = FlowLayout(self.pills, needAni=False)
@@ -127,7 +237,7 @@ class EntryDialog(MessageBoxBase):
         self.date = picker(start)
         self.date.dateChanged.connect(self._update_repeat)
         self.note = LineEdit()
-        self.note.setPlaceholderText("What was it? (optional)")
+        self.note.setPlaceholderText(tr("What was it? (optional)"))
         self.note.setText(v.get("note", ""))
         self.notes = app.notes()
         completer = QCompleter(sorted(self.notes), self.note)
@@ -139,7 +249,7 @@ class EntryDialog(MessageBoxBase):
 
         self.repeat = ComboBox()
         for value, text in (REPEATS if mode in ("new", "entry") else REPEATS[1:]):
-            self.repeat.addItem(text, userData=value)
+            self.repeat.addItem(tr(text), userData=value)
         freq = v.get("freq")
         self.repeat.setCurrentIndex(max(0, self.repeat.findData(freq)))
         self.repeat.currentIndexChanged.connect(self._update_repeat)
@@ -147,7 +257,8 @@ class EntryDialog(MessageBoxBase):
         self.every.setRange(1, 99)
         self.every.setValue(v.get("every") or 1)
         self.every.valueChanged.connect(self._update_repeat)
-        self.every_text, self.unit = BodyLabel("every"), BodyLabel("")
+        self.every_text = BodyLabel("")
+        self.unit = BodyLabel("")
         repeat_row = QHBoxLayout()
         repeat_row.setSpacing(8)
         for w in (self.repeat, self.every_text, self.every, self.unit):
@@ -161,7 +272,7 @@ class EntryDialog(MessageBoxBase):
             until, times = (until, None) if last_date(probe) == until else (None, times)
         self.ends = ComboBox()
         for value, text in ENDS:
-            self.ends.addItem(text, userData=value)
+            self.ends.addItem(tr(text), userData=value)
         self.ends.setCurrentIndex(2 if times else 1 if until else 0)
         self.ends.currentIndexChanged.connect(self._ends_changed)
         self.until = picker(until or add_months(start, 12))
@@ -170,7 +281,7 @@ class EntryDialog(MessageBoxBase):
         self.times.setRange(1, 999)
         self.times.setValue(times or 12)
         self.times.valueChanged.connect(self._update_repeat)
-        self.times_unit = BodyLabel("times")
+        self.times_unit = BodyLabel("")
         ends_row = QHBoxLayout()
         ends_row.setSpacing(8)
         for w in (self.ends, self.until, self.times, self.times_unit):
@@ -183,11 +294,17 @@ class EntryDialog(MessageBoxBase):
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(10)
         grid.setColumnStretch(1, 1)
-        date_text = {"series": "Starts", "later": "From"}.get(mode, "Date")
-        self.repeat_label, self.ends_label = label("Repeats"), label("Ends")
-        rows = [("Amount", amount_row), ("", self.amount_hint), ("Category", self.pills),
-                (date_text, self.date), ("Note", self.note), (self.repeat_label, repeat_row),
-                (self.ends_label, ends_row), ("", self.repeat_hint)]
+        if mode == "series":
+            date_text = tr("Starts##before the first date of a repeating entry")
+        elif mode == "later":
+            date_text = tr("From##before the date a change starts on")
+        else:
+            date_text = tr("Date")
+        self.repeat_label = label(tr("Repeats##how often an entry comes back"))
+        self.ends_label = label(tr("Ends##when a repeating entry ends"))
+        rows = [(tr("Amount"), amount_row), ("", self.amount_hint), (tr("Category"), self.pills),
+                (date_text, self.date), (tr("Note##what an entry was"), self.note),
+                (self.repeat_label, repeat_row), (self.ends_label, ends_row), ("", self.repeat_hint)]
         for r, (name, field) in enumerate(rows):
             if name:
                 grid.addWidget(name if isinstance(name, QWidget) else label(name), r, 0,
@@ -200,13 +317,13 @@ class EntryDialog(MessageBoxBase):
         self.viewLayout.addSpacing(4)
         self.viewLayout.addLayout(grid)
 
-        self.yesButton.setText("Add" if mode == "new" else "Save")
-        self.cancelButton.setText("Cancel")
+        self.yesButton.setText(tr("Add##button") if mode == "new" else tr("Save##button"))
+        self.cancelButton.setText(tr("Cancel"))
         self.yesButton.setDefault(True)
         quiet(self.cancelButton, self.date, self.until, self.repeat, self.ends,
               *self.kinds.items.values())
         if mode in ("entry", "series"):
-            delete = PushButton(FIF.DELETE, "Delete")
+            delete = PushButton(FIF.DELETE, tr("Delete"))
             delete.clicked.connect(self._delete)
             quiet(delete)
             self.buttonLayout.insertWidget(0, delete, 1)
@@ -224,11 +341,7 @@ class EntryDialog(MessageBoxBase):
 
     def _set_kind(self, kind):
         self.kind = kind
-        noun = "expense" if kind == "expense" else "income"
-        self.title.setText({"new": f"Add {noun}", "entry": f"Edit {noun}",
-                            "series": f"Edit repeating {noun}",
-                            "later": f"Change repeating {noun}",
-                            "date": f"Edit one {noun} date"}[self.mode])
+        self.title.setText(tr(self.TITLES[self.mode, kind]))
         for b in self.group.buttons():
             self.group.removeButton(b)
         while self.flow.count():
@@ -265,11 +378,15 @@ class EntryDialog(MessageBoxBase):
             button.setChecked(True)
             self.picked = known[1]
 
+    @staticmethod
+    def _arithmetic():
+        return tr("Arithmetic works too: 120+35, 3*45, {example}", example=lang.example())
+
     def _amount_changed(self, cents):
         if self.amount.is_empty():
-            hint(self.amount_hint, "Arithmetic works too: 120+35, 3*45, 1.5k")
+            hint(self.amount_hint, self._arithmetic())
         elif cents is None:
-            hint(self.amount_hint, "That isn't an amount. Use numbers and + − × ÷.", critical=True)
+            hint(self.amount_hint, tr("That isn't an amount. Use numbers and + − × ÷."), critical=True)
         else:
             hint(self.amount_hint,
                  f"= {money.fmt(cents)}" if money.is_expression(self.amount.text()) else " ")
@@ -303,24 +420,47 @@ class EntryDialog(MessageBoxBase):
         if not on:
             return
         every = self.every.value()
-        self.unit.setText(FREQ_UNITS[freq][0 if every == 1 else 1])
-        self.times_unit.setText("time" if self.times.value() == 1 else "times")
+        self.every_text.setText(self._each(freq, every))
+        self.unit.setText(self._unit(freq, every))
+        self.times_unit.setText(trn(self.times.value(), "time##after the number box, as in after 12 times",
+                                    "times##after the number box, as in after 12 times"))
         start, until, times = self.date.getDate().toPython(), self._until(), self._times()
         if until and until < start:
-            hint(self.repeat_hint, "The end date is before the first date.", critical=True)
+            hint(self.repeat_hint, tr("The end date is before the first date."), critical=True)
             return
-        rule = Rule(0, self.kind, 0, None, "", freq, every, start, until, times)
-        text = describe_rule(rule)
-        if freq == "month" and start.day > 28:
-            text += " (the last day of shorter months)"
-        text += f", from {fmt_date(start)}"
-        if times == 1:
-            text += ", just once"
-        elif times:
-            text += f", {times} times: the last is on {fmt_date(last_date(rule))}"
-        else:
-            text += f" until {fmt_date(until)}" if until else ", with no end date"
-        hint(self.repeat_hint, text + ".")
+        hint(self.repeat_hint,
+             repeat_sentence(Rule(0, self.kind, 0, None, "", freq, every, start, until, times)))
+
+    @staticmethod
+    def _each(freq, every):
+        """What stands before the "every" box: the same in English, but not where the word goes with
+        what is counted (tous les 2 mois, toutes les 2 semaines)."""
+        if freq == "day":
+            return trn(every, "every##before the number box, as in every 2 days",
+                       "every##before the number box, as in every 2 days")
+        if freq == "week":
+            return trn(every, "every##before the number box, as in every 2 weeks",
+                       "every##before the number box, as in every 2 weeks")
+        if freq == "year":
+            return trn(every, "every##before the number box, as in every 2 years",
+                       "every##before the number box, as in every 2 years")
+        return trn(every, "every##before the number box, as in every 2 months",
+                   "every##before the number box, as in every 2 months")
+
+    @staticmethod
+    def _unit(freq, every):
+        """What the "every" box counts."""
+        if freq == "day":
+            return trn(every, "day##after the number box, as in every 2 days",
+                       "days##after the number box, as in every 2 days")
+        if freq == "week":
+            return trn(every, "week##after the number box, as in every 2 weeks",
+                       "weeks##after the number box, as in every 2 weeks")
+        if freq == "month":
+            return trn(every, "month##after the number box, as in every 2 months",
+                       "months##after the number box, as in every 2 months")
+        return trn(every, "year##after the number box, as in every 2 years",
+                   "years##after the number box, as in every 2 years")
 
     def _delete(self):
         self.deleted = True
@@ -330,7 +470,7 @@ class EntryDialog(MessageBoxBase):
         if self.amount.value() is None:
             self.amount.setError(True)
             if self.amount.is_empty():
-                hint(self.amount_hint, "Enter an amount.", critical=True)
+                hint(self.amount_hint, tr("Enter an amount."), critical=True)
             self.amount.setFocus()
             return False
         until = self._until()
@@ -358,12 +498,13 @@ class WelcomeDialog(MessageBoxBase):
         today = dt.date.today()
         symbol, decimals = app.store.currency()
         plan = app.ledger.plan
+        notes = lang.everywhere(SALARY)        # the app may have been in another language then
         self.salary = next((r for r in app.ledger.rules if r.kind == "income" and r.freq == "month"
-                            and r.note == "Salary" and (last_date(r) or today) >= today), None)
+                            and r.note in notes and (last_date(r) or today) >= today), None)
         self.now = app.ledger.days(today, today)[today]
-        title = SubtitleLabel(f"Welcome to {APP_TITLE}")
-        text = BodyLabel("A few numbers so KaiJi can tell you how much you can spend. All of "
-                         "them can be changed later in Settings.")
+        title = SubtitleLabel(tr("Welcome to {app}", app=lang.app_title()))
+        text = BodyLabel(tr("A few numbers so KaiJi can tell you how much you can spend. All of "
+                            "them can be changed later in Settings.##Settings is the page's name"))
         text.setWordWrap(True)
         self.viewLayout.addWidget(title)
         self.viewLayout.addWidget(text)
@@ -374,20 +515,20 @@ class WelcomeDialog(MessageBoxBase):
         self.currency.setText(symbol)
         self.currency.setFixedWidth(110)
         self.decimals = ComboBox()
-        for value, name in DECIMALS:
+        for value, name in decimal_choices():
             self.decimals.addItem(name, userData=value)
         self.decimals.setCurrentIndex(0 if decimals == 0 else 1)
         self.currency.currentTextChanged.connect(self._currency_changed)
 
         self.balance = AmountEdit(allow_negative=True)
-        self.balance.setPlaceholderText("e.g. 52,000")
+        self.balance.setPlaceholderText(tr("e.g. {amount}", amount=lang.localize("52,000")))
         self.pay = AmountEdit()
-        self.pay.setPlaceholderText("optional")
+        self.pay.setPlaceholderText(tr("optional"))
         self.pay_day = CompactSpinBox()
         self.pay_day.setRange(1, 31)
         self.pay_day.setValue(5)
         self.goal = AmountEdit()
-        self.goal.setPlaceholderText("optional")
+        self.goal.setPlaceholderText(tr("optional"))
         for edit in (self.balance, self.pay, self.goal):
             edit.setFixedWidth(200)
         if plan.start_date:
@@ -410,16 +551,17 @@ class WelcomeDialog(MessageBoxBase):
         pay_row = QHBoxLayout()
         pay_row.setSpacing(8)
         pay_row.addWidget(self.pay)
-        pay_row.addWidget(BodyLabel("on day"))
+        pay_row.addWidget(BodyLabel(tr("on day##before a number box, as in on day 5 of each month")))
         pay_row.addWidget(self.pay_day)
-        pay_row.addWidget(BodyLabel("of each month"))
+        pay_row.addWidget(BodyLabel(tr("of each month##after the number box, as in on day 5 of each "
+                                       "month")))
         pay_row.addStretch(1)
-        rows = [("Currency", currency_row),
-                ("Money you have today", self.balance),
-                ("", tertiary(CaptionLabel("All your accounts together; KaiJi works out the balance "
-                                           "of every day from here."))),
-                ("Monthly pay", pay_row),
-                ("Savings goal per month", self.goal)]
+        rows = [(tr("Currency"), currency_row),
+                (tr("Money you have today"), self.balance),
+                ("", tertiary(CaptionLabel(tr("All your accounts together; KaiJi works out the balance "
+                                              "of every day from here.")))),
+                (tr("Monthly pay"), pay_row),
+                (tr("Savings goal per month"), self.goal)]
         for r, (name, field) in enumerate(rows):
             if name:
                 grid.addWidget(label(name), r, 0)
@@ -429,8 +571,8 @@ class WelcomeDialog(MessageBoxBase):
                 grid.addLayout(field, r, 1)
         self.viewLayout.addSpacing(4)
         self.viewLayout.addLayout(grid)
-        self.yesButton.setText("Get started")
-        self.cancelButton.setText("Skip")
+        self.yesButton.setText(tr("Get started"))
+        self.cancelButton.setText(tr("Skip##button, the setup"))
         self.yesButton.setDefault(True)
         quiet(self.cancelButton, self.decimals)
         self.widget.setMinimumWidth(580)
@@ -458,11 +600,14 @@ class WelcomeDialog(MessageBoxBase):
         plan.savings_goal = self.goal.value() or 0
         app.set_plan(plan)
         if pay and (pay, pay_day) != self.prefilled[1:]:
-            category = next((c.id for c in app.kind_categories("income") if c.name == "Salary"), None)
+            # by its name in the data: the one the pages show is in the app's language
+            category = next((c.id for c in app.store.categories()
+                             if c.kind == "income" and c.name == "Salary"), None)
             last = month_bounds(today.year, today.month)[1].day
             v = {"kind": "income", "amount": pay, "day": today.replace(day=min(pay_day, last)),
                  "category_id": self.salary.category_id if self.salary else category,
-                 "note": "Salary", "freq": "month", "every": 1, "until": None, "times": None}
+                 "note": self.salary.note if self.salary else tr(SALARY),
+                 "freq": "month", "every": 1, "until": None, "times": None}
             if self.salary:
                 app.change_from(self.salary.id, v)      # the new pay from this month on
             else:
@@ -474,12 +619,12 @@ class CategoryDialog(MessageBoxBase):
 
     def __init__(self, window, title, name="", icon="TAG"):
         super().__init__(window)
-        self.viewLayout.addWidget(SubtitleLabel(title))
+        self.viewLayout.addWidget(heading(title))
         self.name = LineEdit()
-        self.name.setPlaceholderText("Name")
+        self.name.setPlaceholderText(tr("Name"))
         self.name.setText(name)
         self.viewLayout.addWidget(self.name)
-        self.viewLayout.addWidget(label("Icon"))
+        self.viewLayout.addWidget(label(tr("Icon")))
         icons = QWidget()
         flow = FlowLayout(icons, needAni=False)
         flow.setContentsMargins(0, 0, 0, 0)
@@ -496,8 +641,8 @@ class CategoryDialog(MessageBoxBase):
             if key == icon:
                 b.setChecked(True)
         self.viewLayout.addWidget(icons)
-        self.yesButton.setText("Save")
-        self.cancelButton.setText("Cancel")
+        self.yesButton.setText(tr("Save##button"))
+        self.cancelButton.setText(tr("Cancel"))
         self.yesButton.setDefault(True)
         quiet(self.cancelButton)
         self.widget.setMinimumWidth(460)
@@ -522,17 +667,17 @@ class DeleteCategoryDialog(MessageBoxBase):
 
     def __init__(self, window, category, uses, others):
         super().__init__(window)
-        self.viewLayout.addWidget(SubtitleLabel(f"Delete “{category.name}”?"))
-        text = BodyLabel(f"{uses} {'entry uses' if uses == 1 else 'entries use'} this category. "
-                         "Move them to:")
+        self.viewLayout.addWidget(SubtitleLabel(tr("Delete “{name}”?", name=category.name)))
+        text = BodyLabel(trn(uses, "{n} entry uses this category. Move it to:",
+                             "{n} entries use this category. Move them to:"))
         text.setWordWrap(True)
         self.viewLayout.addWidget(text)
         self.target = ComboBox()
         for c in others:
             self.target.addItem(literal(c.name), category_icon(c.icon), c.id)
         self.viewLayout.addWidget(self.target, 0, Qt.AlignLeft)
-        self.yesButton.setText("Delete")
-        self.cancelButton.setText("Cancel")
+        self.yesButton.setText(tr("Delete"))
+        self.cancelButton.setText(tr("Cancel"))
         quiet(self.cancelButton, self.target)
         self.widget.setMinimumWidth(420)
 
@@ -546,15 +691,15 @@ class SyncDialog(MessageBoxBase):
 
     def __init__(self, window, settings, password=""):
         super().__init__(window)
-        self.viewLayout.addWidget(SubtitleLabel("Sync with PostgreSQL"))
-        text = BodyLabel("KaiJi on this PC and on your phone can share their data through your "
-                         "PostgreSQL server. Each keeps its own copy and works without the server; "
-                         "changes go across whenever it can be reached.")
+        self.viewLayout.addWidget(heading(tr("Sync with PostgreSQL")))
+        text = BodyLabel(tr("KaiJi on this PC and on your phone can share their data through your "
+                            "PostgreSQL server. Each keeps its own copy and works without the server; "
+                            "changes go across whenever it can be reached."))
         text.setWordWrap(True)
         self.viewLayout.addWidget(text)
 
         self.host = LineEdit()
-        self.host.setPlaceholderText("Server name or IP address")
+        self.host.setPlaceholderText(tr("Server name or IP address"))
         self.host.setText(settings.sync_host)
         self.port = LineEdit()
         self.port.setValidator(QIntValidator(1, 65535, self.port))
@@ -566,7 +711,7 @@ class SyncDialog(MessageBoxBase):
         self.user.setText(settings.sync_user)
         self.password = PasswordLineEdit()
         self.password.setText(password)
-        self.tls = CheckBox("Encrypted connection (TLS)")
+        self.tls = CheckBox(tr("Encrypted connection (TLS)"))
         self.tls.setChecked(settings.sync_tls)
         for edit in (self.host, self.database, self.user, self.password):
             edit.setFixedWidth(240)
@@ -577,11 +722,11 @@ class SyncDialog(MessageBoxBase):
         server_row = QHBoxLayout()
         server_row.setSpacing(8)
         server_row.addWidget(self.host)
-        server_row.addWidget(BodyLabel("port"))
+        server_row.addWidget(BodyLabel(tr("port##of a server, before the box with its number")))
         server_row.addWidget(self.port)
         server_row.addStretch(1)
-        rows = [("Server", server_row), ("Database", self.database), ("User name", self.user),
-                ("Password", self.password), ("", self.tls)]
+        rows = [(tr("Server"), server_row), (tr("Database"), self.database),
+                (tr("User name"), self.user), (tr("Password"), self.password), ("", self.tls)]
         for r, (name, field) in enumerate(rows):
             if name:
                 grid.addWidget(label(name), r, 0)
@@ -595,16 +740,16 @@ class SyncDialog(MessageBoxBase):
         self.problem.setWordWrap(True)
         self.problem.hide()
         self.viewLayout.addWidget(self.problem)
-        note = CaptionLabel("The password is kept in Windows Credential Manager, not in KaiJi's "
-                            "files or backups.")
+        note = CaptionLabel(tr("The password is kept in Windows Credential Manager, not in KaiJi's "
+                               "files or backups."))
         note.setWordWrap(True)
         self.viewLayout.addWidget(tertiary(note))
-        self.yesButton.setText("Connect")
-        self.cancelButton.setText("Cancel")
+        self.yesButton.setText(tr("Connect"))
+        self.cancelButton.setText(tr("Cancel"))
         self.yesButton.setDefault(True)
         quiet(self.cancelButton)
-        self.widget.setMinimumWidth(560)
-        self.widget.setMaximumWidth(560)
+        # wider only where the words beside the boxes need it
+        self.widget.setFixedWidth(max(560, self.vBoxLayout.minimumSize().width()))
         self.server_empty = False
 
     def showEvent(self, e):
@@ -628,7 +773,7 @@ class SyncDialog(MessageBoxBase):
             edit.setError(edit in missing)
         if missing:
             return False
-        hint(self.problem, f"Connecting to {v['sync_host']}…")
+        hint(self.problem, tr("Connecting to {host}…", host=v["sync_host"]))
         self.problem.show()
         QApplication.setOverrideCursor(Qt.WaitCursor)
         QApplication.processEvents()
@@ -650,18 +795,18 @@ class FirstSyncDialog(MessageBoxBase):
 
     def __init__(self, window, host):
         super().__init__(window)
-        self.viewLayout.addWidget(SubtitleLabel("Which data should KaiJi keep?"))
-        text = BodyLabel(f"{host} already has KaiJi data, and so does this PC. One of them "
-                         "replaces the other, so they don't double up.")
+        self.viewLayout.addWidget(heading(tr("Which data should KaiJi keep?")))
+        text = BodyLabel(tr("{host} already has KaiJi data, and so does this PC. One of them "
+                            "replaces the other, so they don't double up.", host=host))
         text.setWordWrap(True)
         self.viewLayout.addWidget(text)
-        self.take = RadioButton("The server's data")
-        self.replace = RadioButton("This PC's data")
+        self.take = RadioButton(tr("The server's data"))
+        self.replace = RadioButton(tr("This PC's data"))
         for button, about in (
-                (self.take, "This PC gets the server's data. A copy of what's here now goes to "
-                            "the backups folder first."),
-                (self.replace, "The server gets this PC's data, and your other devices get it "
-                               "when they next sync.")):
+                (self.take, tr("This PC gets the server's data. A copy of what's here now goes to "
+                               "the backups folder first.")),
+                (self.replace, tr("The server gets this PC's data, and your other devices get it "
+                                  "when they next sync."))):
             self.viewLayout.addSpacing(4)
             self.viewLayout.addWidget(button)
             caption = tertiary(CaptionLabel(about))
@@ -669,8 +814,8 @@ class FirstSyncDialog(MessageBoxBase):
             caption.setContentsMargins(28, 0, 0, 0)
             self.viewLayout.addWidget(caption)
         self.take.setChecked(True)
-        self.yesButton.setText("Continue")
-        self.cancelButton.setText("Cancel")
+        self.yesButton.setText(tr("Continue"))
+        self.cancelButton.setText(tr("Cancel"))
         self.yesButton.setDefault(True)
         quiet(self.cancelButton)
         self.widget.setMinimumWidth(480)

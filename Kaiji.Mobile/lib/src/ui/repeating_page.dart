@@ -5,6 +5,8 @@ library;
 import 'package:flutter/material.dart';
 
 import '../dates.dart';
+import '../lang.dart' as lang;
+import '../lang.dart' show tr, trn;
 import '../ledger.dart';
 import '../models.dart';
 import '../money.dart' as money;
@@ -39,11 +41,13 @@ class RepeatingPage extends StatelessWidget {
       final name = r.note.isNotEmpty ? r.note : category.name;
       final n = next[r.id], last = lastDate(r);
       final when = n == null
-          ? 'Ended ${fmtDate(last!)}'
+          ? tr('Ended {date}##a repeating entry; the date is its last one', {'date': fmtDate(last!)})
           : [
-              'Next ${fmtShort(n)}',
-              if (r.times != null) '${dateNumber(r, n)} of ${r.times}',
-              if (last != null) 'last ${fmtDate(last)}',
+              tr('Next {date}##the next date of a repeating entry', {'date': fmtShort(n)}),
+              if (r.times != null)
+                tr('{n} of {total}##which time of a repeating entry, as in 5 of 12',
+                    {'n': lang.number(dateNumber(r, n)), 'total': lang.number(r.times!)}),
+              if (last != null) tr('last {date}##the last date of a repeating entry', {'date': fmtDate(last)}),
             ].join(' · ');
       return ListTile(
         leading: IconBubble(category.icon, r.kind),
@@ -57,7 +61,8 @@ class RepeatingPage extends StatelessWidget {
         isThreeLine: true,
         onTap: () => editRule(context, r.id),
         onLongPress: () async {
-          if (await confirm(context, 'Delete $name?', 'Every date it falls on goes, past ones too.') &&
+          if (await confirm(context, tr('Delete {name}?', {'name': name}),
+                  tr('Every date it falls on goes, past ones too.')) &&
               context.mounted) {
             await deleteRule(context, r.id);
           }
@@ -66,23 +71,30 @@ class RepeatingPage extends StatelessWidget {
     }
 
     return CustomScrollView(slivers: [
-      const SliverAppBar.large(title: Text('Repeating'), actions: [SettingsButton(), SizedBox(width: 4)]),
+      SliverAppBar.large(
+          title: Text(tr('Repeating##page')), actions: const [SettingsButton(), SizedBox(width: 4)]),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         sliver: SliverList.list(children: [
-          Text('Add pay, rent, bills and subscriptions once: they appear on every date they fall on, so the '
-              'calendar can look ahead.', style: text.bodyMedium?.copyWith(color: secondaryText(context))),
+          Text(
+              tr('Add pay, rent, bills and subscriptions once: they appear on every date they fall on, so the '
+                  'calendar can look ahead.'),
+              style: text.bodyMedium?.copyWith(color: secondaryText(context))),
           const SizedBox(height: 12),
           TileGrid([
-            StatTile(caption: 'Income per month', value: money.fmt(income), note: plural(countIn, 'entry', 'entries')),
             StatTile(
-                caption: 'Expenses per month',
+                caption: tr('Income per month'),
+                value: money.fmt(income),
+                note: trn(countIn, '{n} entry', '{n} entries')),
+            StatTile(
+                caption: tr('Expenses per month'),
                 value: money.fmt(expense),
-                note: plural(live.length - countIn, 'entry', 'entries')),
+                note: trn(live.length - countIn, '{n} entry', '{n} entries')),
             StatTile(
-              caption: 'Left over per month',
+              caption: tr('Left over per month'),
               value: money.fmt(income - expense, sign: true),
-              note: 'Before day-to-day spending; weekly and yearly ones are averaged',
+              note: tr('Before day-to-day spending; weekly and yearly ones are averaged'),
+              noteLines: 3,
               color: income < expense ? critical(context) : null,
             ),
           ]),
@@ -90,7 +102,7 @@ class RepeatingPage extends StatelessWidget {
           if (rules.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text('No repeating entries yet. Your pay and rent are good ones to start with.',
+              child: Text(tr('No repeating entries yet. Your pay and rent are good ones to start with.'),
                   style: TextStyle(color: secondaryText(context))),
             )
           else

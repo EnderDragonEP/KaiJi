@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../dates.dart';
+import '../lang.dart' as lang;
+import '../lang.dart' show tr;
 import '../ledger.dart';
 import '../models.dart';
 import '../money.dart' as money;
@@ -60,9 +62,20 @@ class SyncRefresh extends StatelessWidget {
   }
 }
 
-String plural(int n, String one, String many) {
-  final digits = n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return '$digits ${n == 1 ? one : many}';
+/// The decoration of a box for an amount, with the currency symbol on the side of it that the app's
+/// language writes it on. [symbol]: another than the one in use.
+InputDecoration withSymbol(InputDecoration decoration, {String? symbol}) {
+  final text = symbol ?? money.symbol;
+  return lang.numbers.after ? decoration.copyWith(suffixText: text) : decoration.copyWith(prefixText: '$text ');
+}
+
+/// The title of a page's app bar: smaller, rather than cut off, where it is too long for one.
+class BarTitle extends StatelessWidget {
+  const BarTitle(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, child: Text(text));
 }
 
 /// Caption, value and a note.
@@ -148,8 +161,11 @@ class SectionCard extends StatelessWidget {
   final parts = [if (item.note.isNotEmpty) category.name];
   if (item.repeating) {
     final rule = state.rule(item.ruleId);
-    if (!brief) parts.add(rule != null ? describeRule(rule) : 'Repeating');
-    if (rule?.times != null) parts.add('${dateNumber(rule!, item.day)} of ${rule.times}');
+    if (!brief) parts.add(rule != null ? describeRule(rule) : tr('Repeating##an entry that comes back'));
+    if (rule?.times != null) {
+      parts.add(tr('{n} of {total}##which time of a repeating entry, as in 5 of 12',
+          {'n': lang.number(dateNumber(rule!, item.day)), 'total': lang.number(rule.times!)}));
+    }
   }
   return (title, parts.join(' · '));
 }
@@ -170,14 +186,14 @@ class EntryTile extends StatelessWidget {
     final future = item.day.isAfter(today());
     final text = Theme.of(context).textTheme;
     final sub = [
-      if (dated) '${weekdaysShort[item.day.weekday - 1]}, ${fmtShort(item.day)}',
+      if (dated) fmtDay(item.day),
       if (subtitle.isNotEmpty) subtitle,
     ].join(' · ');
     return ListTile(
       contentPadding: const EdgeInsets.only(left: 4, right: 0),
       leading: IconBubble(state.category(item.categoryId).icon, item.kind),
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: sub.isEmpty ? null : Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: sub.isEmpty ? null : Text(sub, maxLines: lang.code == 'en' ? 2 : 3, overflow: TextOverflow.ellipsis),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(money.fmt(item.signed, sign: true),
@@ -188,7 +204,10 @@ class EntryTile extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: tertiaryText(context))),
         ]),
         if (onMenu != null)
-          IconButton(icon: const Icon(Icons.more_vert), tooltip: 'More', onPressed: onMenu)
+          IconButton(
+              icon: const Icon(Icons.more_vert),
+              tooltip: tr('More##button that opens the menu of an entry'),
+              onPressed: onMenu)
         else
           const SizedBox(width: 12),
       ]),
@@ -245,7 +264,7 @@ void showUndo(String message, Future<void> Function() undo) {
       content: Text(message),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 6),
-      action: SnackBarAction(label: 'Undo', onPressed: () => undo()),
+      action: SnackBarAction(label: tr('Undo'), onPressed: () => undo()),
     ));
 }
 
@@ -267,16 +286,16 @@ void showMessage(String message) {
     ..showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
 }
 
-/// A yes/no question; true for yes.
-Future<bool> confirm(BuildContext context, String title, String text, {String yes = 'Delete'}) async =>
+/// A yes/no question; true for yes, which is Delete unless given.
+Future<bool> confirm(BuildContext context, String title, String text, {String? yes}) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
         content: Text(text),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(yes ?? tr('Delete'))),
         ],
       ),
     ) ??

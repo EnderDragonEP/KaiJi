@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../dates.dart';
 import '../estimate.dart';
+import '../lang.dart' as lang;
+import '../lang.dart' show tr, trn;
 import '../ledger.dart';
 import '../money.dart' as money;
 import 'actions.dart';
@@ -16,10 +18,14 @@ import 'look.dart';
 import 'settings_page.dart';
 import 'widgets.dart';
 
-const _history = {1: 'Last month', 3: 'Last 3 months', 6: 'Last 6 months', 12: 'Last 12 months'};
+Map<int, String> _histories() => {
+      1: tr('Last month##the month up to today'),
+      3: tr('Last 3 months'),
+      6: tr('Last 6 months'),
+      12: tr('Last 12 months'),
+    };
 const _back = 30; // days before today on the chart
 const _ahead = (12, 60, 180); // months on the chart: at least, unreached, at most
-const _notAmount = "That isn't an amount.";
 
 class EstimatorPage extends StatefulWidget {
   const EstimatorPage({super.key});
@@ -39,6 +45,8 @@ class _EstimatorPageState extends State<EstimatorPage> {
   DateTime? _first; // the first payment's day, once picked: today until then
   bool _loading = false; // the boxes are being filled from what was kept
   final _shown = <TextEditingController, String>{}; // what a box said when last filled in or kept
+  lang.Numbers? _numbers; // how the language wrote the amounts in the boxes
+  int? _price, _down; // what the purchase's boxes say, in cents
   late final AppLifecycleListener _leaving;
   // reach() looks up to 40 years ahead: its answers are kept until the data or the day changes
   final _reached = <String, (DateTime?, DateTime?)>{};
@@ -83,7 +91,10 @@ class _EstimatorPageState extends State<EstimatorPage> {
   }
 
   void _typed() {
-    if (!_loading) setState(() {});
+    if (_loading) return;
+    _price = _cents(price);
+    _down = _cents(down, negative: true);
+    setState(() {});
   }
 
   /// A box was entered or left: keeping what's there costs nothing when nothing changed.
@@ -96,17 +107,29 @@ class _EstimatorPageState extends State<EstimatorPage> {
       box.text.trim().isEmpty || _cents(box, negative: negative) != null;
 
   /// What was kept, into the boxes. One that's being typed in is left alone: it has the cursor,
-  /// and no longer says what was last put in it.
+  /// and no longer says what was last put in it. When the language changed, the amounts are
+  /// written again in the new one: "1.234" is another amount where the point is for decimals.
   void _load() {
     final (kept, typed, _) = state.estimate;
+    final again = _numbers != null && _numbers != lang.numbers;
+    _numbers = lang.numbers;
     _loading = true;
     for (final (box, focus, value, negative) in [
       (target, targetFocus, kept, false),
       (spending, spendingFocus, typed, true),
     ]) {
       if (focus.hasFocus && box.text != (_shown[box] ?? '')) continue;
-      if (_cents(box, negative: negative) != value) box.text = value == null ? '' : money.editText(value);
+      if (_cents(box, negative: negative) != value || (again && value != null)) {
+        box.text = value == null ? '' : money.editText(value);
+      }
       _shown[box] = box.text;
+    }
+    // the purchase isn't kept: its boxes are written from what they said in the old language, and
+    // one that didn't hold an amount yet stays as it is
+    for (final (box, value) in [(price, _price), (down, _down)]) {
+      if (!again || value == null) continue;
+      final text = money.editText(value);
+      box.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
     }
     _loading = false;
   }
@@ -154,18 +177,18 @@ class _EstimatorPageState extends State<EstimatorPage> {
     if (picked != null) setState(() => _first = dateOf(picked));
   }
 
-  InputDecoration _box(String label, {String? hint, String? error, String? helper, String? prefix, String? suffix}) {
+  InputDecoration _box(String label, {String? hint, String? error, String? helper, String? suffix}) {
     final beside = TextStyle(color: secondaryText(context)); // the currency and the unit, as elsewhere
     return InputDecoration(
       labelText: label,
       hintText: hint,
       // fainter than what's typed: it's what counts while the box is empty
       hintStyle: TextStyle(color: secondaryText(context).withValues(alpha: 0.5)),
-      prefixText: prefix,
       prefixStyle: beside,
       suffixText: suffix,
       suffixStyle: beside,
       errorText: error,
+      errorMaxLines: 3, // two of the boxes share a row
       helperText: helper,
       border: const OutlineInputBorder(),
       floatingLabelBehavior: FloatingLabelBehavior.always, // the hint and the currency show without a tap
@@ -180,11 +203,10 @@ class _EstimatorPageState extends State<EstimatorPage> {
       controller: box,
       focusNode: focus,
       keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-      decoration: _box(label,
+      decoration: withSymbol(_box(label,
           hint: hint,
-          prefix: '${money.symbol} ',
-          error: _valid(box, negative: negative) && !wrong ? null : _notAmount,
-          helper: cents != null && money.isExpression(box.text) ? '= ${money.fmt(cents)}' : null),
+          error: _valid(box, negative: negative) && !wrong ? null : tr("That isn't an amount."),
+          helper: cents != null && money.isExpression(box.text) ? '= ${money.fmt(cents)}' : null)),
       onSubmitted: (_) => onDone?.call(),
     );
   }
@@ -196,18 +218,26 @@ class _EstimatorPageState extends State<EstimatorPage> {
     final ledger = state.ledger;
     final now = today();
     final floor = state.plan.minBalance;
-    final history = state.estimate.$3;
+    final history = state.estimate.$3, histories = _histories();
     final goal = _cents(target);
     final (average, based) = usualSpending(ledger, now, history);
     final typed = _cents(spending, negative: true);
     final monthly = typed ?? average;
-    var averageText = 'No entries yet to work an average out from.';
+    var averageText = tr('No entries yet to work an average out from.');
     if (based != 0) {
-      final over = based != 1 ? 'over the last $based days' : 'over the last day';
       averageText = average >= 0
-          ? 'Beyond your repeating entries, ${fmt(average)} a month went out $over.'
-          : 'Beyond your repeating entries, ${fmt(-average)} a month more came in than went out $over.';
-      averageText += typed == null ? ' Type another figure to try it.' : ' Empty the box to use that.';
+          ? trn(based, 'Beyond your repeating entries, {amount} a month went out over the last day.',
+              'Beyond your repeating entries, {amount} a month went out over the last {n} days.',
+              {'amount': fmt(average)})
+          : trn(
+              based,
+              'Beyond your repeating entries, {amount} a month more came in than went out over the last day.',
+              'Beyond your repeating entries, {amount} a month more came in than went out over the last {n} days.',
+              {'amount': fmt(-average)});
+      final then = typed == null
+          ? tr('Type another figure to try it.')
+          : tr('Empty the box to use that.##that: the average');
+      averageText = lang.sentences([averageText, then]);
     }
 
     final balance = ledger.days(now, now).first.balance;
@@ -219,30 +249,38 @@ class _EstimatorPageState extends State<EstimatorPage> {
     final String eyebrow, big, sub;
     Color? bigColor;
     if (goal == null) {
-      (eyebrow, big, sub) = ("You'll have it on", '–', 'Enter the amount you want to have.');
+      (eyebrow, big) = (tr("You'll have it on##above a date"), '–');
+      sub = tr('Enter the amount you want to have.');
     } else if (first == null) {
-      (eyebrow, big) = ("You won't have ${fmt(goal)}", 'Not in $estimateYears years');
+      eyebrow = tr("You won't have {amount}##above: Not in 40 years", {'amount': fmt(goal)});
+      big = trn(estimateYears, 'Not in {n} year', 'Not in {n} years');
       bigColor = critical(context);
       sub = saving < 0
-          ? 'At this pace your balance goes down by about ${fmt(-saving)} a month.'
-          : 'At this pace it takes longer than KaiJi looks ahead.';
+          ? tr('At this pace your balance goes down by about {amount} a month.', {'amount': fmt(-saving)})
+          : tr('At this pace it takes longer than KaiJi looks ahead.');
     } else if (first == now) {
-      (eyebrow, big, sub) = ('You have ${fmt(goal)}', 'Already there', 'Your balance is ${fmt(balance)} today.');
+      eyebrow = tr('You have {amount}', {'amount': fmt(goal)});
+      big = tr('Already there##the target is reached already');
+      sub = tr('Your balance is {amount} today.', {'amount': fmt(balance)});
     } else {
-      (eyebrow, big) = ("You'll have ${fmt(goal)} on", fmtDate(first));
-      sub = 'A ${weekdays[first.weekday - 1]}, in ${spanText(now, first)}.';
+      (eyebrow, big) = (tr("You'll have {amount} on##above a date", {'amount': fmt(goal)}), fmtDate(first));
+      sub = tr('A {weekday}, in {span}.##the day a target is reached: A Friday, in 9 months and 4 days.',
+          {'weekday': weekdayName(first), 'span': spanText(now, first, afterIn: true)});
     }
     var detail = '';
     if (first != null && steady == null) {
-      detail = "It drops below again after that, and doesn't stay above in the $estimateYears years KaiJi "
-          'looks ahead.';
+      detail = trn(
+          estimateYears,
+          "It drops below again after that, and doesn't stay above in the {n} year KaiJi looks ahead.",
+          "It drops below again after that, and doesn't stay above in the {n} years KaiJi looks ahead.");
     } else if (first != null && steady != first) {
-      detail = 'It drops below again after that, and stays above from ${fmtDate(steady!)} '
-          '(${spanText(now, steady)} from today).';
+      detail = tr('It drops below again after that, and stays above from {date} ({span} from today).',
+          {'date': fmtDate(steady!), 'span': spanText(now, steady)});
     }
     final caution = detail.isNotEmpty;
     if (!caution && goal != null && first != null) {
-      detail = 'At this pace, about ${fmt(saving, sign: true)} a month over the next year.';
+      detail =
+          tr('At this pace, about {amount} a month over the next year.', {'amount': fmt(saving, sign: true)});
     }
 
     // the tiles
@@ -258,16 +296,16 @@ class _EstimatorPageState extends State<EstimatorPage> {
       ahead = (months + (months ~/ 6 > 2 ? months ~/ 6 : 2)).clamp(_ahead.$1, _ahead.$3).toInt();
     }
     final days = forecast(ledger, now, addMonths(now, ahead), monthly: monthly, start: addDays(now, -_back));
-    final span = ahead == 12 ? 'year' : (ahead % 12 == 0 ? '${ahead ~/ 12} years' : '$ahead months');
 
     return CustomScrollView(slivers: [
-      const SliverAppBar.large(title: Text('Estimator'), actions: [SettingsButton(), SizedBox(width: 4)]),
+      SliverAppBar.large(
+          title: Text(tr('Estimator##page')), actions: const [SettingsButton(), SizedBox(width: 4)]),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         sliver: SliverList.list(children: [
           Text(
-              'When will you have a certain amount? KaiJi carries your repeating entries forward and takes off '
-              'what you usually spend from day to day.',
+              tr('When will you have a certain amount? KaiJi carries your repeating entries forward and takes '
+                  'off what you usually spend from day to day.'),
               style: text.bodyMedium?.copyWith(color: secondaryText(context))),
           const SizedBox(height: 12),
           Card.filled(
@@ -288,16 +326,16 @@ class _EstimatorPageState extends State<EstimatorPage> {
                           ?.copyWith(color: caution ? series(context, 'caution') : tertiaryText(context))),
                 ],
                 const SizedBox(height: 20),
-                _amount(target, 'I want to have', focus: targetFocus, onDone: _save),
+                _amount(target, tr('I want to have##before an amount box'), focus: targetFocus, onDone: _save),
                 const SizedBox(height: 16),
-                _amount(spending, 'Everyday spending a month',
+                _amount(spending, tr('Everyday spending a month'),
                     focus: spendingFocus, hint: fmt(average, symbol: false), negative: true, onDone: _save),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<int>(
                   key: ValueKey(history), // what was kept can change underneath
-                  initialValue: _history.containsKey(history) ? history : 3,
-                  decoration: _box('Averaged over'),
-                  items: [for (final e in _history.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                  initialValue: histories.containsKey(history) ? history : 3,
+                  decoration: _box(tr('Averaged over##before a choice, as Last 3 months')),
+                  items: [for (final e in histories.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
                   onChanged: (v) => _save(months: v),
                 ),
                 const SizedBox(height: 8),
@@ -308,41 +346,53 @@ class _EstimatorPageState extends State<EstimatorPage> {
           const SizedBox(height: 12),
           TileGrid([
             StatTile(
-              caption: 'Balance now',
+              caption: tr('Balance now'),
               value: fmt(balance),
-              note: goal != null && balance < goal ? '${fmt(goal - balance)} to go' : '',
+              note: goal != null && balance < goal
+                  ? tr('{amount} to go##until the target is reached', {'amount': fmt(goal - balance)})
+                  : '',
+              noteLines: noteLines,
               color: balance < floor ? critical(context) : null,
             ),
             StatTile(
-              caption: 'Repeating entries a month',
+              caption: tr('Repeating entries a month'),
               value: fmt(income - expense, sign: true),
-              note: '${fmt(income)} in, ${fmt(expense)} out, averaged',
+              note: tr('{income} in, {expense} out, averaged##what comes in and goes out a month',
+                  {'income': fmt(income), 'expense': fmt(expense)}),
               noteLines: 4,
               color: income < expense ? critical(context) : null,
             ),
             StatTile(
-              caption: 'Everyday spending a month',
+              caption: tr('Everyday spending a month'),
               value: fmt(-monthly, sign: true),
-              note: typed == null ? 'Your average' : 'Typed · your average is ${fmt(average)}',
+              note: typed == null
+                  ? tr('Your average')
+                  : tr('Typed · your average is {amount}##the amount above was typed in', {'amount': fmt(average)}),
               noteLines: 4,
             ),
             StatTile(
-              caption: 'In a year',
+              caption: tr('In a year##a year from now'),
               value: '≈ ${fmt(inYear)}',
-              note: '${fmt(inYear - balance, sign: true)} from today · about ${fmt(saving, sign: true)} a month',
+              note: [
+                tr('{amount} from today##how much the balance changes by then',
+                    {'amount': fmt(inYear - balance, sign: true)}),
+                tr('about {amount} a month', {'amount': fmt(saving, sign: true)}),
+              ].join(' · '),
               noteLines: 4,
               color: inYear < floor ? critical(context) : null,
             ),
           ]),
           const SizedBox(height: 12),
           SectionCard(
-            title: 'Balance ahead · the next $span',
+            title: ahead % 12 == 0
+                ? trn(ahead ~/ 12, 'Balance ahead · the next year', 'Balance ahead · the next {n} years')
+                : trn(ahead, 'Balance ahead · the next month', 'Balance ahead · the next {n} months'),
             child: BalanceChart(days: days, today: now, floor: floor, target: goal),
           ),
           const SizedBox(height: 28),
-          Text('Installments', style: text.titleLarge),
+          Text(tr('Installments'), style: text.titleLarge),
           const SizedBox(height: 4),
-          Text('Try a purchase paid in monthly installments against your own balance, before you make it.',
+          Text(tr('Try a purchase paid in monthly installments against your own balance, before you make it.'),
               style: text.bodyMedium?.copyWith(color: secondaryText(context))),
           const SizedBox(height: 16),
           ..._installments(context, now, goal, monthly, floor, first, steady),
@@ -366,22 +416,24 @@ class _EstimatorPageState extends State<EstimatorPage> {
 
     String? why; // nothing to work out yet
     if (cost == null) {
-      why = 'Enter a price';
+      why = tr('Enter a price');
     } else if (!downOk) {
-      why = "The down payment isn't an amount";
+      why = tr("The down payment isn't an amount");
     } else if (paidDown >= cost) {
-      why = 'The down payment is the whole price';
+      why = tr('The down payment is the whole price');
     } else if (!timesOk) {
-      why = 'Enter how many payments';
+      why = tr('Enter how many payments');
     } else if (!percentOk) {
-      why = 'Enter the interest as a number';
+      why = tr('Enter the interest as a number');
     }
 
+    final eachPayment = tr('Each payment'), inAll = tr('In all##what a purchase costs with everything');
+    final lowestBalance = tr('Lowest balance while paying'), yourTarget = tr('Your target##above the day it is reached, or “Not in 40 years”');
     var tiles = [
-      StatTile(caption: 'Each payment', value: '–', note: why ?? ''),
-      const StatTile(caption: 'In all', value: '–'),
-      const StatTile(caption: 'Lowest balance while paying', value: '–'),
-      const StatTile(caption: 'Your target', value: '–'),
+      StatTile(caption: eachPayment, value: '–', note: why ?? '', noteLines: noteLines),
+      StatTile(caption: inAll, value: '–'),
+      StatTile(caption: lowestBalance, value: '–'),
+      StatTile(caption: yourTarget, value: '–'),
     ];
     VoidCallback? add;
     if (why == null) {
@@ -406,58 +458,87 @@ class _EstimatorPageState extends State<EstimatorPage> {
       final from = start.isAfter(now) ? start : now, to = last.isAfter(now) ? last : now;
       final (lowDay, low) = lowest(forecast(ledger, now, to, monthly: monthly, extra: extra, start: from));
       final (_, without) = lowest(forecast(ledger, now, to, monthly: monthly, start: from));
-      final below = floor != 0 ? 'your minimum of ${fmt(floor)}' : 'zero';
+      final String belowNote;
+      if (low >= floor) {
+        belowNote = tr('{amount} without it##without the purchase', {'amount': fmt(without)});
+      } else if (floor != 0) {
+        belowNote = tr('below your minimum of {amount}', {'amount': fmt(floor)});
+      } else {
+        belowNote = tr('below zero');
+      }
 
-      var later = const StatTile(caption: 'Your target', value: '–', note: 'Enter an amount above');
+      var later = StatTile(
+          caption: yourTarget,
+          value: '–',
+          note: tr('Enter an amount above##above on the page'),
+          noteLines: noteLines);
       if (goal != null && first == null) {
-        later = const StatTile(caption: 'Your target', value: '–', note: 'Not reached either way');
+        later = StatTile(
+            caption: yourTarget,
+            value: '–',
+            note: tr('Not reached either way##with the purchase or without it'),
+            noteLines: noteLines);
       } else if (goal != null) {
         final (then, stays) = _reach(now, goal, monthly, extra);
         if (then == null) {
           later = StatTile(
-              caption: 'Your target',
-              value: 'Not in $estimateYears years',
-              note: 'Instead of ${fmtDate(first!)}',
+              caption: yourTarget,
+              value: trn(estimateYears, 'Not in {n} year', 'Not in {n} years'),
+              note: tr('Instead of {date}##the day it is reached without the purchase', {'date': fmtDate(first!)}),
+              noteLines: noteLines,
               color: critical(context));
         } else {
           // the day it's reached, and the day it stays above from, each against the answer's
-          var note = then.isAfter(first!) ? '${spanText(first, then)} later' : '';
+          final late = then.isAfter(first!) ? spanText(first, then) : '';
           final lost = stays == null && steady != null;
+          final String note;
           if (lost) {
-            note += "${note.isEmpty ? 'Then' : ' · then'} drops below, and doesn't stay above";
+            note = late.isEmpty
+                ? tr("Then drops below, and doesn't stay above##the target")
+                : tr("{span} later · then drops below, and doesn't stay above##the target", {'span': late});
           } else if (stays != null && steady != null && stays.isAfter(steady) && stays != then) {
-            note += note.isEmpty
-                ? 'Stays above from ${fmtDate(stays)}, ${spanText(steady, stays)} later'
-                : ' · stays above from ${fmtDate(stays)}';
+            note = late.isEmpty
+                ? tr('Stays above from {date}, {span} later##above the target; later than without the purchase',
+                    {'date': fmtDate(stays), 'span': spanText(steady, stays)})
+                : tr('{span} later · stays above from {date}##above the target',
+                    {'span': late, 'date': fmtDate(stays)});
+          } else if (late.isNotEmpty) {
+            note = tr('{span} later##than without the purchase', {'span': late});
+          } else {
+            note = tr('No later than without it##without the purchase');
           }
           later = StatTile(
-              caption: 'Your target',
-              value: then == now ? 'Already there' : fmtDate(then),
-              note: note.isEmpty ? 'No later than without it' : note,
+              caption: yourTarget,
+              value: then == now ? tr('Already there##the target is reached already') : fmtDate(then),
+              note: note,
               noteLines: 4,
               color: lost ? series(context, 'caution') : null);
         }
       }
       tiles = [
         StatTile(
-          caption: 'Each payment',
+          caption: eachPayment,
           value: fmt(payment),
-          note: (times > 1 ? '$times payments, the last on ${fmtDate(last)}' : 'One payment, on ${fmtDate(last)}') +
-              (paidDown != 0 ? ' · ${fmt(paidDown)} down' : ''),
+          note: [
+            trn(times, 'One payment, on {date}', '{n} payments, the last on {date}', {'date': fmtDate(last)}),
+            if (paidDown != 0) tr('{amount} down##the down payment', {'amount': fmt(paidDown)}),
+          ].join(' · '),
           noteLines: 4,
         ),
         StatTile(
-          caption: 'In all',
+          caption: inAll,
           value: fmt(paidDown + total),
           note: percent > 0
-              ? '${fmt(interest)} of it interest'
-              : (interest != 0 ? '${fmt(interest)} more than the price, from rounding' : 'No interest'),
+              ? tr('{amount} of it interest##of the total', {'amount': fmt(interest)})
+              : (interest != 0
+                  ? tr('{amount} more than the price, from rounding', {'amount': fmt(interest)})
+                  : tr('No interest##the loan costs nothing')),
           noteLines: 4,
         ),
         StatTile(
-          caption: 'Lowest balance while paying',
+          caption: lowestBalance,
           value: fmt(low),
-          note: '${fmtDate(lowDay)} · ${low < floor ? 'below $below' : '${fmt(without)} without it'}',
+          note: '${fmtDate(lowDay)} · $belowNote',
           noteLines: 4,
           color: low < floor ? critical(context) : null,
         ),
@@ -467,9 +548,11 @@ class _EstimatorPageState extends State<EstimatorPage> {
 
     return [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: _amount(price, 'Price')),
+        Expanded(child: _amount(price, tr('Price'))),
         const SizedBox(width: 12),
-        Expanded(child: _amount(down, 'Down payment', hint: 'None', negative: true, wrong: !downOk)),
+        Expanded(
+            child: _amount(down, tr('Down payment'),
+                hint: tr('None##no down payment'), negative: true, wrong: !downOk)),
       ]),
       const SizedBox(height: 16),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -477,7 +560,10 @@ class _EstimatorPageState extends State<EstimatorPage> {
           child: TextField(
             controller: count,
             keyboardType: TextInputType.number,
-            decoration: _box('Monthly payments', error: timesOk ? null : 'From 1 to 360'),
+            decoration: _box(tr('Monthly payments##above a number box: how many there are'),
+                error: timesOk
+                    ? null
+                    : tr('From {least} to {most}##the numbers a box takes', {'least': 1, 'most': 360})),
           ),
         ),
         const SizedBox(width: 12),
@@ -485,21 +571,30 @@ class _EstimatorPageState extends State<EstimatorPage> {
           child: TextField(
             controller: rate,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: _box('Interest', hint: '0', suffix: '% a year', error: percentOk ? null : 'From 0 to 99.99'),
+            decoration: _box(tr('Interest##before the box for the yearly rate'),
+                hint: '0',
+                suffix: tr('% a year##after a number box: Interest 5 % a year'),
+                error: percentOk
+                    ? null
+                    : tr('From {least} to {most}##the numbers a box takes',
+                        {'least': 0, 'most': lang.localize('99.99')})),
           ),
         ),
       ]),
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.event_outlined),
-        title: const Text('First payment'),
-        trailing: Text('${weekdaysShort[firstPayment.weekday - 1]}, ${fmtDate(firstPayment)}', style: text.bodyLarge),
+        title: Text(tr('First payment')),
+        trailing: Text(
+            tr('{weekday}, {date}##a short weekday and a date: Fri, 2026/10/30',
+                {'weekday': weekdayShort(firstPayment.weekday), 'date': fmtDate(firstPayment)}),
+            style: text.bodyLarge),
         onTap: _pickFirst,
       ),
       TextField(
         controller: name,
         textCapitalization: TextCapitalization.sentences,
-        decoration: _box('Name', hint: 'What is it? (optional)'),
+        decoration: _box(tr('Name##of the thing that is bought'), hint: tr('What is it? (optional)')),
       ),
       const SizedBox(height: 16),
       TileGrid(tiles),
@@ -507,13 +602,14 @@ class _EstimatorPageState extends State<EstimatorPage> {
       Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.tonalIcon(
-            onPressed: add, icon: const Icon(Icons.add), label: const Text('Add as repeating entry')),
+            onPressed: add, icon: const Icon(Icons.add), label: Text(tr('Add as repeating entry'))),
       ),
       if (add != null && paidDown != 0) ...[
         const SizedBox(height: 8),
         Text(
-            "The down payment of ${fmt(paidDown)} isn't part of the repeating entry: add it as an expense on its "
-            'day.',
+            tr(
+                "The down payment of {amount} isn't part of the repeating entry: add it as an expense on its day.",
+                {'amount': fmt(paidDown)}),
             style: text.bodySmall?.copyWith(color: tertiaryText(context))),
       ],
     ];

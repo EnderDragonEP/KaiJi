@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../lang.dart' show tr;
 import '../sync.dart' as sync;
 import 'widgets.dart';
 
@@ -20,7 +21,7 @@ class _SyncPageState extends State<SyncPage> {
   late final TextEditingController host, port, database, user, password;
   late bool tls;
   bool connecting = false, showPassword = false;
-  String? problem;
+  sync.SyncError? problem;
 
   @override
   void initState() {
@@ -75,7 +76,7 @@ class _SyncPageState extends State<SyncPage> {
     } on sync.SyncError catch (e) {
       setState(() {
         connecting = false;
-        problem = e.detail.isEmpty ? e.message : '${e.message}\n${e.detail}';
+        problem = e;
       });
       return;
     }
@@ -100,44 +101,48 @@ class _SyncPageState extends State<SyncPage> {
     }
     await syncer.turnOn(s, password.text, first);
     if (before != null) {
-      showUndo("This phone now has the server's data", () => state.restore(before!));
+      showUndo(tr("This phone now has the server's data"), () => state.restore(before!));
     } else {
-      showMessage('Sync is on');
+      showMessage(tr('Sync is on'));
     }
   }
 
   Future<String?> _askWhich(BuildContext context, String host) => showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Which data should KaiJi keep?'),
+          title: Text(tr('Which data should KaiJi keep?')),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('$host already has KaiJi data, and so does this phone. One of them replaces the other, so '
-                "they don't double up."),
+            Text(tr(
+                '{host} already has KaiJi data, and so does this phone. One of them replaces the other, so '
+                "they don't double up.",
+                {'host': host})),
             const SizedBox(height: 8),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text("The server's data"),
-              subtitle: const Text("This phone gets the server's data. Undo on the notice that follows puts "
-                  "this phone's back, on the server too."),
+              title: Text(tr("The server's data")),
+              subtitle: Text(tr("This phone gets the server's data. Undo on the notice that follows puts "
+                  "this phone's back, on the server too.##“Undo” is the button on that notice")),
               onTap: () => Navigator.pop(context, 'take'),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text("This phone's data"),
-              subtitle: const Text("The server gets this phone's data, and your other devices get it when they "
-                  'next sync.'),
+              title: Text(tr("This phone's data")),
+              subtitle: Text(tr("The server gets this phone's data, and your other devices get it when they "
+                  'next sync.')),
               onTap: () => Navigator.pop(context, 'replace'),
             ),
           ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel')))],
         ),
       );
 
   Future<void> _turnOff() async {
-    if (await confirm(context, 'Turn off sync?',
-        'KaiJi on this phone keeps its data, and so does the server, but they no longer share changes. The '
-            'saved password is removed.',
-        yes: 'Turn off')) {
+    if (await confirm(
+        context,
+        tr('Turn off sync?'),
+        tr('KaiJi on this phone keeps its data, and so does the server, but they no longer share changes. The '
+            'saved password is removed.'),
+        yes: tr('Turn off'))) {
       await syncer.turnOff();
     }
   }
@@ -146,15 +151,17 @@ class _SyncPageState extends State<SyncPage> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final wrong = problem;
     InputDecoration field(String label, {String? hint}) =>
         InputDecoration(labelText: label, hintText: hint, border: const OutlineInputBorder());
     return Scaffold(
-      appBar: AppBar(title: const Text('Sync with PostgreSQL')),
+      appBar: AppBar(title: BarTitle(tr('Sync with PostgreSQL'))),
       body: ListenableBuilder(
         listenable: syncer,
         builder: (context, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-          Text('KaiJi on your phone and on your PC can share their data through your PostgreSQL server. Each '
-              'keeps its own copy and works without the server; changes go across whenever it can be reached.',
+          Text(
+              tr('KaiJi on your phone and on your PC can share their data through your PostgreSQL server. Each '
+                  'keeps its own copy and works without the server; changes go across whenever it can be reached.'),
               style: text.bodyLarge),
           if (syncer.state != 'off') ...[
             const SizedBox(height: 12),
@@ -163,11 +170,12 @@ class _SyncPageState extends State<SyncPage> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(syncer.describe(), style: text.bodyMedium),
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    TextButton(onPressed: _turnOff, child: const Text('Turn off')),
+                  // below each other where the words are too long for a row
+                  OverflowBar(alignment: MainAxisAlignment.end, overflowAlignment: OverflowBarAlignment.end, children: [
+                    TextButton(onPressed: _turnOff, child: Text(tr('Turn off'))),
                     TextButton.icon(
                       icon: const Icon(Icons.sync),
-                      label: const Text('Sync now'),
+                      label: Text(tr('Sync now')),
                       onPressed: syncer.busy ? null : () => syncer.sync(manual: true),
                     ),
                   ]),
@@ -182,7 +190,7 @@ class _SyncPageState extends State<SyncPage> {
                 controller: host,
                 keyboardType: TextInputType.url,
                 autocorrect: false,
-                decoration: field('Server', hint: 'Name or IP address'),
+                decoration: field(tr('Server'), hint: tr('Name or IP address')),
                 onChanged: (_) => setState(() {}),
               ),
             ),
@@ -192,7 +200,7 @@ class _SyncPageState extends State<SyncPage> {
               child: TextField(
                 controller: port,
                 keyboardType: TextInputType.number,
-                decoration: field('Port'),
+                decoration: field(tr('Port##of a server, above its number')),
                 onChanged: (_) => setState(() {}),
               ),
             ),
@@ -201,14 +209,14 @@ class _SyncPageState extends State<SyncPage> {
           TextField(
             controller: database,
             autocorrect: false,
-            decoration: field('Database'),
+            decoration: field(tr('Database')),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: user,
             autocorrect: false,
-            decoration: field('User name'),
+            decoration: field(tr('User name')),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 16),
@@ -217,9 +225,9 @@ class _SyncPageState extends State<SyncPage> {
             obscureText: !showPassword,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: field('Password').copyWith(
+            decoration: field(tr('Password')).copyWith(
               suffixIcon: IconButton(
-                tooltip: showPassword ? 'Hide password' : 'Show password',
+                tooltip: showPassword ? tr('Hide password') : tr('Show password'),
                 icon: Icon(showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                 onPressed: () => setState(() => showPassword = !showPassword),
               ),
@@ -227,25 +235,27 @@ class _SyncPageState extends State<SyncPage> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Encrypted connection (TLS)'),
-            subtitle: const Text("Turn off only if the server doesn't take encrypted connections"),
+            title: Text(tr('Encrypted connection (TLS)')),
+            subtitle: Text(tr("Turn off only if the server doesn't take encrypted connections")),
             value: tls,
             onChanged: (on) => setState(() => tls = on),
           ),
-          if (problem != null) ...[
+          if (wrong != null) ...[
             const SizedBox(height: 4),
-            Text(problem!, style: text.bodyMedium?.copyWith(color: scheme.error)),
+            Text(wrong.detail.isEmpty ? wrong.message : '${wrong.message}\n${wrong.detail}',
+                style: text.bodyMedium?.copyWith(color: scheme.error)),
           ],
           const SizedBox(height: 16),
           FilledButton(
             onPressed: connecting || !_complete ? null : _connect,
             child: connecting
                 ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(syncer.state == 'off' ? 'Connect' : 'Save and connect'),
+                : Text(syncer.state == 'off' ? tr('Connect') : tr('Save and connect')),
           ),
           const SizedBox(height: 12),
-          Text("The password is kept in this phone's secure storage, not in KaiJi's backups. Sync works where the "
-              'server can be reached, such as your home Wi-Fi; changes made elsewhere wait and go up later.',
+          Text(
+              tr("The password is kept in this phone's secure storage, not in KaiJi's backups. Sync works where the "
+                  'server can be reached, such as your home Wi-Fi; changes made elsewhere wait and go up later.'),
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ]),
       ),

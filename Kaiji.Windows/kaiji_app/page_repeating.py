@@ -8,30 +8,50 @@ from qfluentwidgets import (
     Action, BodyLabel, FluentIcon as FIF, PrimaryPushButton, PushButton, RoundMenu, TableWidget,
 )
 
-from . import fluent, money
+from . import fluent, lang, money
 from .fluent import Page, StatCard, category_icon, header_card, secondary
+from .lang import mark, tr, trn
 from .ledger import (
     date_number, describe_end, describe_rule, fmt_date, last_date, next_date, per_month,
 )
 
-HEADERS = ["Name", "Category", "Amount", "Repeats", "Next", "Ends"]
+HEADERS = [mark("Name"), mark("Category"), mark("Amount"), mark("Repeats##how often an entry comes back"),
+           mark("Next##the next date of a repeating entry"), mark("Ends##when a repeating entry ends")]
 ROW_HEIGHT = 40
+NAME_WIDTH = 140                   # what a name and a category need at least
+
+
+class RuleTable(TableWidget):
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.fit()
+
+    def fit(self):
+        """How an entry repeats is shown in full when that leaves room for the name and the category;
+        in a narrow window the three share what there is."""
+        header, repeats = self.horizontalHeader(), 3
+        if self.columnCount() <= repeats:
+            return                                # not filled in yet
+        whole = max(self.sizeHintForColumn(repeats), header.sectionSizeHint(repeats))
+        others = sum(header.sectionSize(c) for c in (2, 4, 5))
+        room = self.viewport().width() - others - whole >= 2 * NAME_WIDTH
+        header.setSectionResizeMode(repeats, QHeaderView.ResizeToContents if room else QHeaderView.Stretch)
 
 
 class RepeatingPage(Page):
     def __init__(self, app, window):
-        super().__init__("repeating", "Repeating")
+        super().__init__("repeating", tr("Repeating##page"))
         self.app, self.window = app, window
-        intro = secondary(BodyLabel("Add pay, rent, bills and subscriptions once: they appear on "
-                                    "every date they fall on, so the calendar can look ahead."))
+        intro = secondary(BodyLabel(tr("Add pay, rent, bills and subscriptions once: they appear on "
+                                       "every date they fall on, so the calendar can look ahead.")))
         intro.setWordWrap(True)
         self.vbox.addWidget(intro)
 
-        add = PrimaryPushButton(FIF.ADD, "Add repeating entry")
+        add = PrimaryPushButton(FIF.ADD, tr("Add repeating entry"))
         add.clicked.connect(self._add)
-        self.edit = PushButton(FIF.EDIT, "Edit")
+        self.edit = PushButton(FIF.EDIT, tr("Edit"))
         self.edit.clicked.connect(self._edit_selected)
-        self.delete = PushButton(FIF.DELETE, "Delete")
+        self.delete = PushButton(FIF.DELETE, tr("Delete"))
         self.delete.clicked.connect(self._delete_selected)
         bar = QHBoxLayout()
         bar.setSpacing(8)
@@ -40,18 +60,18 @@ class RepeatingPage(Page):
         bar.addStretch(1)
         self.vbox.addLayout(bar)
 
-        self.income = StatCard("Repeating income per month")
-        self.expense = StatCard("Repeating expenses per month")
-        self.net = StatCard("Left over per month")
+        self.income = StatCard(tr("Repeating income per month"))
+        self.expense = StatCard(tr("Repeating expenses per month"))
+        self.net = StatCard(tr("Left over per month"))
         cards = QHBoxLayout()
         cards.setSpacing(12)
         for card in (self.income, self.expense, self.net):
             cards.addWidget(card)
         self.vbox.addLayout(cards)
 
-        self.table = TableWidget()
+        self.table = RuleTable()
         self.table.setColumnCount(len(HEADERS))
-        self.table.setHorizontalHeaderLabels(HEADERS)
+        self.table.setHorizontalHeaderLabels([tr(text) for text in HEADERS])
         self.table.setBorderVisible(True)
         self.table.setBorderRadius(8)
         self.table.setWordWrap(False)
@@ -68,9 +88,10 @@ class RepeatingPage(Page):
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.cellDoubleClicked.connect(lambda row, _: window.edit_rule(self._rule_at(row)))
         self.table.itemSelectionChanged.connect(self._selection_changed)
-        self.empty = secondary(BodyLabel("No repeating entries yet. Your pay and rent are good ones "
-                                         "to start with."))
-        self.vbox.addWidget(header_card("Repeating entries", self.table, self.empty)[0])
+        self.empty = secondary(BodyLabel(tr("No repeating entries yet. Your pay and rent are good ones "
+                                            "to start with.")))
+        self.empty.setWordWrap(True)
+        self.vbox.addWidget(header_card(tr("Repeating entries"), self.table, self.empty)[0])
         self.vbox.addStretch(1)
 
         app.data_changed.connect(self._data_changed)
@@ -114,8 +135,8 @@ class RepeatingPage(Page):
         if rule_id is None:
             return
         menu = RoundMenu(parent=self)
-        menu.addAction(Action(FIF.EDIT, "Edit…", triggered=lambda: self.window.edit_rule(rule_id)))
-        menu.addAction(Action(FIF.DELETE, "Delete…",
+        menu.addAction(Action(FIF.EDIT, tr("Edit…"), triggered=lambda: self.window.edit_rule(rule_id)))
+        menu.addAction(Action(FIF.DELETE, tr("Delete…"),
                               triggered=lambda: self.window.delete_rule(rule_id, ask=True)))
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
@@ -127,10 +148,10 @@ class RepeatingPage(Page):
         expense = sum(per_month(r) for r in active if r.kind == "expense")
         count_in = sum(1 for r in active if r.kind == "income")
         count_out = len(active) - count_in
-        self.income.set(money.fmt(income), f"{count_in} {'entry' if count_in == 1 else 'entries'}")
-        self.expense.set(money.fmt(expense), f"{count_out} {'entry' if count_out == 1 else 'entries'}")
+        self.income.set(money.fmt(income), trn(count_in, "{n} entry", "{n} entries"))
+        self.expense.set(money.fmt(expense), trn(count_out, "{n} entry", "{n} entries"))
         self.net.set(money.fmt(income - expense, sign=True),
-                     "Before day-to-day spending; weekly and yearly ones are averaged",
+                     tr("Before day-to-day spending; weekly and yearly ones are averaged"),
                      "critical" if income < expense else None)
 
         def order(r):
@@ -143,9 +164,12 @@ class RepeatingPage(Page):
             category = self.app.category(r.category_id)
             nxt = next_date(r, today)
             if nxt is None:
-                upcoming = "Ended"
+                upcoming = tr("Ended##a repeating entry, instead of its next date")
             else:
-                upcoming = fmt_date(nxt) + (f" · {date_number(r, nxt)} of {r.times}" if r.times else "")
+                upcoming = fmt_date(nxt)
+                if r.times:
+                    upcoming += " · " + tr("{n} of {total}##which time of a repeating entry, as in 5 of 12",
+                                           n=lang.number(date_number(r, nxt)), total=lang.number(r.times))
             cells = [r.note or category.name, category.name,
                      money.fmt(r.amount if r.kind == "income" else -r.amount, sign=True),
                      describe_rule(r), upcoming, describe_end(r)]
@@ -160,6 +184,7 @@ class RepeatingPage(Page):
                 self.table.setItem(i, c, cell)
         visible = min(max(len(rows), 1), 12)
         self.table.setFixedHeight(self.table.horizontalHeader().height() + visible * ROW_HEIGHT + 4)
+        self.table.fit()
         self.table.setVisible(bool(rows))
         self.empty.setVisible(not rows)
         self._selection_changed()

@@ -7,13 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dates.dart';
+import 'lang.dart' as lang;
 import 'ledger.dart';
 import 'models.dart';
 import 'money.dart' as money;
 import 'store.dart';
 import 'sync.dart' as sync;
-
-const uncategorized = Category(0, 'expense', 'Uncategorized', 'TAG');
 
 /// What the entry editor hands back. [freq] set: a repeating entry.
 class EntryValues {
@@ -49,6 +48,7 @@ class EntryValues {
 
 class KaijiState extends ChangeNotifier {
   KaijiState(this.store, this.data, this.prefs, {this.wallpaper}) {
+    _speak();
     _rebuild();
     syncer = sync.Syncer(store: store, prefs: prefs, onChanged: () => changed(local: false));
   }
@@ -71,6 +71,29 @@ class KaijiState extends ChangeNotifier {
   bool get welcomed => prefs.getBool('welcomed') ?? false;
   bool get wallpaperColors => prefs.getBool('wallpaper_colors') ?? true;
   bool get checkUpdates => prefs.getBool('check_updates') ?? true; // when Kaiji starts
+
+  /// One of lang.languages, or '' for the phone's own.
+  String get language => prefs.getString('language') ?? '';
+
+  /// The app's language, by the setting and the languages the phone has now.
+  void _speak() {
+    final locales = WidgetsBinding.instance.platformDispatcher.locales;
+    lang.use(language,
+        tags: locales.map((l) => l.toLanguageTag()),
+        region: locales.map((l) => l.countryCode ?? '').firstWhere((c) => c.isNotEmpty, orElse: () => ''));
+  }
+
+  Future<void> setLanguage(String code) async {
+    await prefs.setString('language', code);
+    languagesChanged();
+  }
+
+  /// The setting or the phone's languages changed.
+  void languagesChanged() {
+    _speak();
+    _rebuild();
+    notifyListeners();
+  }
 
   Future<void> setThemeMode(ThemeMode mode) async {
     await prefs.setString('theme', mode.name);
@@ -101,13 +124,17 @@ class KaijiState extends ChangeNotifier {
   void _rebuild() {
     money.configure(data.currency, data.decimals);
     ledger = Ledger(data.entries, data.rules, data.plan);
-    _categories = {for (final c in data.categories) c.id: c};
+    _categories = {
+      for (final c in data.categories) c.id: Category(c.id, c.kind, categoryName(c.kind, c.name), c.icon, c.position),
+    };
     _rules = {for (final r in data.rules) r.id: r};
   }
 
   Plan get plan => data.plan;
-  Category category(int? id) => _categories[id] ?? uncategorized;
-  List<Category> kindCategories(String kind) => [for (final c in data.categories) if (c.kind == kind) c];
+
+  /// Categories, with their names as the pages show them ([categoryName]).
+  Category category(int? id) => _categories[id] ?? Category(0, 'expense', lang.tr('Uncategorized'), 'TAG');
+  List<Category> kindCategories(String kind) => [for (final c in _categories.values) if (c.kind == kind) c];
   Rule? rule(int? id) => _rules[id];
 
   /// note -> (kind, category id) from the most recent entries, to complete notes with.
@@ -272,6 +299,10 @@ class KaijiState extends ChangeNotifier {
   }
 
   Future<void> updateCategory(int id, String name, String icon) async {
+    // a built-in one whose name was left as it was shown keeps its English name in the data
+    for (final c in data.categories) {
+      if (c.id == id && name == category(id).name) name = c.name;
+    }
     await store.updateCategory(id, name, icon);
     await changed();
   }

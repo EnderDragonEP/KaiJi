@@ -6,9 +6,12 @@ from qfluentwidgets import (
     BodyLabel, CaptionLabel, FluentIcon as FIF, StrongBodyLabel, TransparentToolButton,
 )
 
-from . import money
+from . import lang, money
 from .fluent import IconBubble, category_icon, color, secondary, tertiary
-from .ledger import WEEKDAY_SHORT, date_number, describe_rule, fmt_short
+from .lang import tr
+from .ledger import date_number, describe_rule, fmt_day
+
+LEAD_WIDTH = 70                   # the dates' column; wider where they're written longer
 
 
 def describe_item(app, item):
@@ -18,9 +21,10 @@ def describe_item(app, item):
     parts = [category.name] if item.note else []
     if item.repeating:
         rule = app.rule(item.rule_id)
-        parts.append(describe_rule(rule) if rule else "Repeating")
+        parts.append(describe_rule(rule) if rule else tr("Repeating##an entry that comes back"))
         if rule and rule.times:
-            parts.append(f"{date_number(rule, item.day)} of {rule.times}")
+            parts.append(tr("{n} of {total}##which time of a repeating entry, as in 5 of 12",
+                            n=lang.number(date_number(rule, item.day)), total=lang.number(rule.times)))
     return title, " · ".join(parts)
 
 
@@ -39,9 +43,9 @@ class EntryRow(QWidget):
         row.setContentsMargins(8, 6, 10, 6)
         row.setSpacing(10)
         if lead:
-            when = secondary(CaptionLabel(lead))
-            when.setFixedWidth(70)
-            row.addWidget(when)
+            self.when = secondary(CaptionLabel(lead))
+            self.when.setFixedWidth(LEAD_WIDTH)
+            row.addWidget(self.when)
         row.addWidget(IconBubble(icon, item.kind, 32))
         text = QVBoxLayout()
         text.setSpacing(0)
@@ -123,9 +127,10 @@ class EntryList(QWidget):
             w.hide()            # deleteLater alone leaves it painted until the event loop runs
             w.deleteLater()
         self.empty.setVisible(not items)
+        rows = []
         for i, item in enumerate(items):
             title, subtitle = describe_item(app, item)
-            lead = f"{WEEKDAY_SHORT[item.day.weekday()]}, {fmt_short(item.day)}" if dated else ""
+            lead = fmt_day(item.day) if dated else ""
             side = ""
             if balances is not None:
                 side = ("≈ " if item.day > today else "") + money.fmt(balances[i])
@@ -134,3 +139,8 @@ class EntryList(QWidget):
             row.clicked.connect(self.clicked)
             row.menu_requested.connect(self.menu_requested)
             self.box.addWidget(row)
+            rows.append(row)
+        if dated and rows:
+            width = max(row.when.sizeHint().width() for row in rows)
+            for row in rows:
+                row.when.setFixedWidth(max(LEAD_WIDTH, width))

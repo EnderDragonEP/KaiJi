@@ -6,10 +6,8 @@ import dataclasses
 import json
 import os
 
-from . import name
-
-APP_NAME = "Kaiji"                    # the data folder and the taskbar button's id; it isn't shown
-APP_TITLE = name.title(*name.device())  # "KaiJi", or "KaiJi 開吉" where Chinese is read
+APP_NAME = "Kaiji"                    # the data folder and the taskbar button's id; the name that
+                                      # is shown is lang.app_title()
 APP_VERSION = "1.2.0"
 REPO = "EnderDragonEP/KaiJi"          # on GitHub: where updates.py looks for new versions
 REPO_URL = f"https://github.com/{REPO}"
@@ -25,6 +23,7 @@ LOCK_PATH = os.path.join(APP_DIR, "kaiji.lock")
 @dataclasses.dataclass
 class Settings:
     week_start: int = 0               # first calendar column: 0 = Monday, 6 = Sunday
+    language: str = ""                # one of lang.LANGUAGES, or "" for the language of Windows
     theme: str = "system"             # "system", "light" or "dark"
     accent_color: str = ""            # "#rrggbb", or "" for the Windows accent color
     welcomed: bool = False            # the first-run setup was shown

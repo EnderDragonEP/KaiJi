@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../dates.dart';
+import '../lang.dart' as lang;
+import '../lang.dart' show tr, trn;
 import '../ledger.dart';
 import '../models.dart';
 import '../money.dart' as money;
 import 'look.dart';
+import 'widgets.dart';
 
 /// add; entry: a one-off entry; series: every date of a repeating entry; later: a repeating
 /// entry from one date on; date: one date of a repeating entry.
@@ -22,13 +25,137 @@ class EntryResult {
   final bool deleted;
 }
 
-const _repeats = {null: "Doesn't repeat", 'day': 'Daily', 'week': 'Weekly', 'month': 'Monthly', 'year': 'Yearly'};
-const _scopes = {
-  EntryMode.series: 'Changes apply to every date, past ones too. To change only from some date on '
-      '(a raise, new rent), long-press that date in the calendar.',
-  EntryMode.later: 'Dates before this one stay as they were.',
-  EntryMode.date: 'Only this date changes; the other dates stay as they are.',
-};
+Map<String?, String> _repeats() => {
+      null: tr("Doesn't repeat"), 'day': tr('Daily'), 'week': tr('Weekly'), 'month': tr('Monthly'), //
+      'year': tr('Yearly'),
+    };
+
+/// Which dates an edit changes, where that needs saying.
+String? _scope(EntryMode mode) => switch (mode) {
+      EntryMode.series => tr('Changes apply to every date, past ones too. To change only from some date on '
+          '(a raise, new rent), find that date in the calendar and long-press this entry there.'),
+      EntryMode.later => tr('Dates before this one stay as they were.'),
+      EntryMode.date => tr('Only this date changes; the other dates stay as they are.'),
+      _ => null,
+    };
+
+/// What the page says about a repeating entry: "Every month on the 5th, from 2026/10/05, 12 times:
+/// the last is on 2027/09/05." Each kind is written out, so that it can be translated.
+String repeatSentence(Rule rule) {
+  final n = rule.every < 1 ? 1 : rule.every, first = rule.start, freq = rule.freq;
+  final short = freq == 'month' && first.day > 28; // a day that some months don't have
+  final v = <String, Object>{
+    'weekday': weekdayName(first), 'day': ordinal(first.day), 'date': fmtShort(first), 'start': fmtDate(first), //
+  };
+  if (rule.times == 1) {
+    if (freq == 'day') {
+      return trn(n, 'Every day, from {start}, just once.', 'Every {n} days, from {start}, just once.', v);
+    }
+    if (freq == 'week') {
+      return trn(n, 'Every week on {weekday}, from {start}, just once.',
+          'Every {n} weeks on {weekday}, from {start}, just once.', v);
+    }
+    if (freq == 'year') {
+      return trn(n, 'Every year on {date}, from {start}, just once.',
+          'Every {n} years on {date}, from {start}, just once.', v);
+    }
+    if (short) {
+      return trn(n, 'Every month on the {day} (or the last day of shorter months), from {start}, just once.',
+          'Every {n} months on the {day} (or the last day of shorter months), from {start}, just once.', v);
+    }
+    return trn(n, 'Every month on the {day}, from {start}, just once.',
+        'Every {n} months on the {day}, from {start}, just once.', v);
+  }
+  if (rule.times != null) {
+    v['times'] = lang.number(rule.times!);
+    v['last'] = fmtDate(lastDate(rule)!);
+    if (freq == 'day') {
+      return trn(n, 'Every day, from {start}, {times} times: the last is on {last}.',
+          'Every {n} days, from {start}, {times} times: the last is on {last}.', v);
+    }
+    if (freq == 'week') {
+      return trn(n, 'Every week on {weekday}, from {start}, {times} times: the last is on {last}.',
+          'Every {n} weeks on {weekday}, from {start}, {times} times: the last is on {last}.', v);
+    }
+    if (freq == 'year') {
+      return trn(n, 'Every year on {date}, from {start}, {times} times: the last is on {last}.',
+          'Every {n} years on {date}, from {start}, {times} times: the last is on {last}.', v);
+    }
+    if (short) {
+      return trn(
+          n,
+          'Every month on the {day} (or the last day of shorter months), from {start}, {times} times: '
+              'the last is on {last}.',
+          'Every {n} months on the {day} (or the last day of shorter months), from {start}, {times} times: '
+              'the last is on {last}.',
+          v);
+    }
+    return trn(n, 'Every month on the {day}, from {start}, {times} times: the last is on {last}.',
+        'Every {n} months on the {day}, from {start}, {times} times: the last is on {last}.', v);
+  }
+  if (rule.until != null) {
+    v['end'] = fmtDate(rule.until!);
+    if (freq == 'day') {
+      return trn(n, 'Every day, from {start} until {end}.', 'Every {n} days, from {start} until {end}.', v);
+    }
+    if (freq == 'week') {
+      return trn(n, 'Every week on {weekday}, from {start} until {end}.',
+          'Every {n} weeks on {weekday}, from {start} until {end}.', v);
+    }
+    if (freq == 'year') {
+      return trn(n, 'Every year on {date}, from {start} until {end}.',
+          'Every {n} years on {date}, from {start} until {end}.', v);
+    }
+    if (short) {
+      return trn(n, 'Every month on the {day} (or the last day of shorter months), from {start} until {end}.',
+          'Every {n} months on the {day} (or the last day of shorter months), from {start} until {end}.', v);
+    }
+    return trn(n, 'Every month on the {day}, from {start} until {end}.',
+        'Every {n} months on the {day}, from {start} until {end}.', v);
+  }
+  if (freq == 'day') {
+    return trn(n, 'Every day, from {start}, with no end date.', 'Every {n} days, from {start}, with no end date.', v);
+  }
+  if (freq == 'week') {
+    return trn(n, 'Every week on {weekday}, from {start}, with no end date.',
+        'Every {n} weeks on {weekday}, from {start}, with no end date.', v);
+  }
+  if (freq == 'year') {
+    return trn(n, 'Every year on {date}, from {start}, with no end date.',
+        'Every {n} years on {date}, from {start}, with no end date.', v);
+  }
+  if (short) {
+    return trn(n, 'Every month on the {day} (or the last day of shorter months), from {start}, with no end date.',
+        'Every {n} months on the {day} (or the last day of shorter months), from {start}, with no end date.', v);
+  }
+  return trn(n, 'Every month on the {day}, from {start}, with no end date.',
+      'Every {n} months on the {day}, from {start}, with no end date.', v);
+}
+
+/// What the "every" box counts.
+/// What stands before the number: the same in English, but not where the word goes with what is
+/// counted (tous les 2 mois, toutes les 2 semaines).
+String _each(String freq, int every) => switch (freq) {
+      'day' => trn(every, 'Every##before the number box, as in every 2 days',
+          'Every##before the number box, as in every 2 days'),
+      'week' => trn(every, 'Every##before the number box, as in every 2 weeks',
+          'Every##before the number box, as in every 2 weeks'),
+      'year' => trn(every, 'Every##before the number box, as in every 2 years',
+          'Every##before the number box, as in every 2 years'),
+      _ => trn(every, 'Every##before the number box, as in every 2 months',
+          'Every##before the number box, as in every 2 months'),
+    };
+
+String _unit(String freq, int every) => switch (freq) {
+      'day' => trn(every, 'day##after the number box, as in every 2 days',
+          'days##after the number box, as in every 2 days'),
+      'week' => trn(every, 'week##after the number box, as in every 2 weeks',
+          'weeks##after the number box, as in every 2 weeks'),
+      'month' => trn(every, 'month##after the number box, as in every 2 months',
+          'months##after the number box, as in every 2 months'),
+      _ => trn(every, 'year##after the number box, as in every 2 years',
+          'years##after the number box, as in every 2 years'),
+    };
 
 class EntryPage extends StatefulWidget {
   const EntryPage({super.key, required this.state, required this.mode, required this.initial});
@@ -98,32 +225,22 @@ class _EntryPageState extends State<EntryPage> {
 
   // short enough to fit beside Delete and Save; the menu that opened it said which dates
   String get _title {
-    final noun = kind == 'expense' ? 'expense' : 'income';
+    final date = fmtShort(widget.initial.day);
     return switch (widget.mode) {
-      EntryMode.add => 'Add $noun',
-      EntryMode.entry => 'Edit $noun',
-      EntryMode.series => 'Edit all dates',
-      EntryMode.later => 'Edit from ${fmtShort(widget.initial.day)}',
-      EntryMode.date => 'Edit ${fmtShort(widget.initial.day)} only',
+      EntryMode.add => kind == 'expense' ? tr('Add expense') : tr('Add income'),
+      EntryMode.entry => kind == 'expense' ? tr('Edit expense') : tr('Edit income'),
+      EntryMode.series => tr('Edit all dates'),
+      EntryMode.later => tr('Edit from {date}##a short title: every date of a repeating entry from this one on',
+          {'date': date}),
+      EntryMode.date => tr('Edit {date} only##a short title: one date of a repeating entry', {'date': date}),
     };
   }
 
   String? get _repeatHint {
     if (freq == null) return null;
-    if (_until != null && _until!.isBefore(day)) return 'The end date is before the first date.';
-    if (ends == 'times' && (_times == null || _times! < 1)) return 'Enter how many times.';
-    final rule = Rule(0, kind, 0, null, '', freq!, every, day, until: _until, times: _times);
-    var text = describeRule(rule);
-    if (freq == 'month' && day.day > 28) text += ' (the last day of shorter months)';
-    text += ', from ${fmtDate(day)}';
-    if (_times == 1) {
-      text += ', just once';
-    } else if (_times != null) {
-      text += ', $_times times: the last is on ${fmtDate(lastDate(rule)!)}';
-    } else {
-      text += _until != null ? ' until ${fmtDate(_until!)}' : ', with no end date';
-    }
-    return '$text.';
+    if (_until != null && _until!.isBefore(day)) return tr('The end date is before the first date.');
+    if (ends == 'times' && (_times == null || _times! < 1)) return tr('Enter how many times.');
+    return repeatSentence(Rule(0, kind, 0, null, '', freq!, every, day, until: _until, times: _times));
   }
 
   bool get _repeatOk =>
@@ -168,34 +285,35 @@ class _EntryPageState extends State<EntryPage> {
     final mode = widget.mode;
     final cents = _amount;
     final String? amountError = amount.text.trim().isEmpty
-        ? (tried ? 'Enter an amount.' : null)
-        : (cents == null ? "That isn't an amount. Use numbers and + − × ÷." : null);
-    final repeats = mode == EntryMode.add || mode == EntryMode.entry
-        ? _repeats
-        : {for (final e in _repeats.entries) if (e.key != null) e.key: e.value};
+        ? (tried ? tr('Enter an amount.') : null)
+        : (cents == null ? tr("That isn't an amount. Use numbers and + − × ÷.") : null);
+    final repeats = _repeats(), scope = _scope(mode);
+    if (mode != EntryMode.add && mode != EntryMode.entry) repeats.remove(null);
     final hint = _repeatHint;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: () => Navigator.pop(context)),
-        title: Text(_title),
+        leading: IconButton(
+            icon: const Icon(Icons.close), tooltip: tr('Cancel'), onPressed: () => Navigator.pop(context)),
+        title: BarTitle(_title),
         actions: [
           if (mode == EntryMode.entry || mode == EntryMode.series)
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete',
+              tooltip: tr('Delete'),
               onPressed: () => Navigator.pop(context, const EntryResult(null, deleted: true)),
             ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(onPressed: _save, child: Text(mode == EntryMode.add ? 'Add' : 'Save')),
+            child: FilledButton(
+                onPressed: _save, child: Text(mode == EntryMode.add ? tr('Add##button') : tr('Save##button'))),
           ),
         ],
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'expense', label: Text('Expense'), icon: Icon(Icons.remove)),
-            ButtonSegment(value: 'income', label: Text('Income'), icon: Icon(Icons.add)),
+          segments: [
+            ButtonSegment(value: 'expense', label: Text(tr('Expense##one entry')), icon: const Icon(Icons.remove)),
+            ButtonSegment(value: 'income', label: Text(tr('Income##one entry')), icon: const Icon(Icons.add)),
           ],
           selected: {kind},
           onSelectionChanged: (s) => setState(() {
@@ -204,9 +322,9 @@ class _EntryPageState extends State<EntryPage> {
             _noteChanged();
           }),
         ),
-        if (_scopes[mode] != null) ...[
+        if (scope != null) ...[
           const SizedBox(height: 12),
-          Text(_scopes[mode]!, style: text.bodySmall?.copyWith(color: tertiaryText(context))),
+          Text(scope, style: text.bodySmall?.copyWith(color: tertiaryText(context))),
         ],
         const SizedBox(height: 16),
         TextField(
@@ -214,15 +332,16 @@ class _EntryPageState extends State<EntryPage> {
           autofocus: mode == EntryMode.add,
           keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
           style: text.headlineMedium,
-          decoration: InputDecoration(
-            labelText: 'Amount',
-            prefixText: '${money.symbol} ',
+          decoration: withSymbol(InputDecoration(
+            labelText: tr('Amount'),
             border: const OutlineInputBorder(),
             errorText: amountError,
+            errorMaxLines: 2,
             helperText: cents != null && money.isExpression(amount.text)
                 ? '= ${money.fmt(cents)}'
-                : 'Arithmetic works too: 120+35, 3×45, 1.5k',
-          ),
+                : tr('Arithmetic works too: 120+35, 3×45, {example}', {'example': lang.example()}),
+            helperMaxLines: 2,
+          )),
           onSubmitted: (_) => _save(),
         ),
         const SizedBox(height: 8),
@@ -231,7 +350,7 @@ class _EntryPageState extends State<EntryPage> {
             ActionChip(label: Text(op, style: text.titleMedium), onPressed: () => _insert(op)),
         ]),
         const SizedBox(height: 20),
-        Text('Category', style: text.labelLarge?.copyWith(color: secondaryText(context))),
+        Text(tr('Category'), style: text.labelLarge?.copyWith(color: secondaryText(context))),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 4, children: [
           for (final c in _categories)
@@ -250,7 +369,11 @@ class _EntryPageState extends State<EntryPage> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.event_outlined),
-          title: Text(switch (mode) { EntryMode.series => 'Starts', EntryMode.later => 'From', _ => 'Date' }),
+          title: Text(switch (mode) {
+            EntryMode.series => tr('Starts##before the first date of a repeating entry'),
+            EntryMode.later => tr('From##before the date a change starts on'),
+            _ => tr('Date'),
+          }),
           trailing: Text(fmtLong(day), style: text.bodyLarge),
           onTap: _pickDay,
         ),
@@ -266,8 +389,10 @@ class _EntryPageState extends State<EntryPage> {
             controller: controller,
             focusNode: focus,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-                labelText: 'Note', hintText: 'What was it? (optional)', border: OutlineInputBorder()),
+            decoration: InputDecoration(
+                labelText: tr('Note##what an entry was'),
+                hintText: tr('What was it? (optional)'),
+                border: const OutlineInputBorder()),
           ),
           optionsViewBuilder: (context, onSelected, options) => Align(
             alignment: Alignment.topLeft,
@@ -287,33 +412,38 @@ class _EntryPageState extends State<EntryPage> {
           const SizedBox(height: 20),
           DropdownButtonFormField<String?>(
             initialValue: freq,
-            decoration: const InputDecoration(labelText: 'Repeats', border: OutlineInputBorder()),
+            decoration: InputDecoration(
+                labelText: tr('Repeats##how often an entry comes back'), border: const OutlineInputBorder()),
             items: [for (final e in repeats.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
             onChanged: (v) => setState(() => freq = v),
           ),
           if (freq != null) ...[
             const SizedBox(height: 8),
             Row(children: [
-              const Text('Every'),
+              Text(_each(freq!, every)),
               IconButton(
                   icon: const Icon(Icons.remove_circle_outline),
-                  tooltip: 'Less often',
+                  tooltip: tr('Closer together##button that lowers the number in every 2 weeks'),
                   onPressed: every > 1 ? () => setState(() => every--) : null),
-              Text('$every', style: text.titleMedium),
+              Text(lang.number(every), style: text.titleMedium),
               IconButton(
                   icon: const Icon(Icons.add_circle_outline),
-                  tooltip: 'More apart',
+                  tooltip: tr('More apart##button that raises the number in every 2 weeks'),
                   onPressed: every < 99 ? () => setState(() => every++) : null),
-              Text(every == 1 ? freqUnits[freq]!.$1 : freqUnits[freq]!.$2),
+              Flexible(child: Text(_unit(freq!, every))),
             ]),
             const SizedBox(height: 4),
-            Text('Ends', style: text.labelLarge?.copyWith(color: secondaryText(context))),
+            Text(tr('Ends##when a repeating entry ends'),
+                style: text.labelLarge?.copyWith(color: secondaryText(context))),
             const SizedBox(height: 8),
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'never', label: Text('Never')),
-                ButtonSegment(value: 'date', label: Text('On a date')),
-                ButtonSegment(value: 'times', label: Text('After')),
+              segments: [
+                ButtonSegment(value: 'never', label: Text(tr('Never##when a repeating entry ends'))),
+                ButtonSegment(value: 'date', label: Text(tr('On a date##when a repeating entry ends'))),
+                ButtonSegment(
+                    value: 'times',
+                    label: Text(
+                        tr('After##when a repeating entry ends: before a number box, as in after 12 times'))),
               ],
               selected: {ends},
               onSelectionChanged: (s) => setState(() {
@@ -325,7 +455,7 @@ class _EntryPageState extends State<EntryPage> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_busy_outlined),
-                title: const Text('Last date'),
+                title: Text(tr('Last date##of a repeating entry')),
                 trailing: Text(fmtLong(until), style: text.bodyLarge),
                 onTap: _pickUntil,
               ),
@@ -343,7 +473,10 @@ class _EntryPageState extends State<EntryPage> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(_times == 1 ? 'time' : 'times'),
+                  Flexible(
+                    child: Text(trn(_times ?? 2, 'time##after the number box, as in after 12 times',
+                        'times##after the number box, as in after 12 times')),
+                  ),
                 ]),
               ),
             if (hint != null) ...[

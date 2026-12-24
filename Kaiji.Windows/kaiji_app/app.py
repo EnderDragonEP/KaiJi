@@ -1,5 +1,6 @@
 """KaiJi 開吉: the controller every page talks to (it owns the data and tells the pages when it
 changes), and main()."""
+import dataclasses
 import datetime as dt
 import os
 import sqlite3
@@ -8,13 +9,12 @@ import sys
 from PySide6.QtCore import QLockFile, QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from . import credentials, fluent, money, sync
-from .config import APP_DIR, APP_NAME, APP_TITLE, BACKUP_DIR, DB_PATH, LOCK_PATH, Settings
+from . import credentials, fluent, lang, money, sync
+from .config import APP_DIR, APP_NAME, BACKUP_DIR, DB_PATH, LOCK_PATH, Settings
 from .icons import make_icon
+from .lang import tr
 from .ledger import DAY, Ledger, times_before
-from .store import Category, Store
-
-UNCATEGORIZED = Category(0, "expense", "Uncategorized", "TAG")
+from .store import Category, Store, category_name
 
 
 class Kaiji(QObject):
@@ -42,12 +42,15 @@ class Kaiji(QObject):
 
     # ---- reading
     def categories(self):
+        """{id: Category}, with their names as the pages show them (store.category_name)."""
         if self._categories is None:
-            self._categories = {c.id: c for c in self.store.categories()}
+            self._categories = {c.id: dataclasses.replace(c, name=category_name(c.kind, c.name))
+                                for c in self.store.categories()}
         return self._categories
 
     def category(self, category_id):
-        return self.categories().get(category_id, UNCATEGORIZED)
+        return (self.categories().get(category_id)
+                or Category(0, "expense", tr("Uncategorized"), "TAG"))
 
     def kind_categories(self, kind):
         return [c for c in self.categories().values() if c.kind == kind]
@@ -198,6 +201,10 @@ class Kaiji(QObject):
         self.changed()
 
     def update_category(self, category_id, name, icon):
+        # a built-in one whose name was left as it was shown keeps its English name in the data
+        for c in self.store.categories():
+            if c.id == category_id and name == category_name(c.kind, c.name):
+                name = c.name
         self.store.update_category(category_id, name, icon)
         self.changed()
 
@@ -263,6 +270,23 @@ class Kaiji(QObject):
             fluent.apply_accent(self.settings.accent_color)
         self.settings_applied.emit(keys)
 
+    def set_language(self, code):
+        """Another language (lang.LANGUAGES, or "" for the one of Windows). Every text was put in
+        the window when it was made, so it's made again, in the same place and on the same page."""
+        from .main_window import MainWindow
+        self.settings.language = code
+        self.settings.save()
+        old = self.window
+        old.leave()
+        lang.use(code)
+        fluent.apply_language()
+        QApplication.setApplicationDisplayName(lang.app_title())
+        self._categories = None
+        self.window = MainWindow(self)
+        self.window.take_over(old)
+        old.hide()
+        old.deleteLater()
+
 
 def main():
     try:
@@ -271,17 +295,18 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_NAME)
     except (AttributeError, OSError):
         pass
-    QApplication.setApplicationName(APP_NAME)
-    QApplication.setApplicationDisplayName(APP_TITLE)
-    qapp = QApplication(sys.argv)
     settings = Settings.load()
+    lang.use(settings.language)
+    QApplication.setApplicationName(APP_NAME)
+    QApplication.setApplicationDisplayName(lang.app_title())
+    qapp = QApplication(sys.argv)
     fluent.setup(qapp, settings)
     qapp.setWindowIcon(make_icon())
 
     os.makedirs(APP_DIR, exist_ok=True)
     lock = QLockFile(LOCK_PATH)
     if not lock.tryLock(100):
-        QMessageBox.information(None, APP_TITLE, "KaiJi is already open.")
+        QMessageBox.information(None, lang.app_title(), tr("KaiJi is already open."))
         return 0
     store = Store(DB_PATH, money.locale_defaults())
     try:

@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from kaiji_app import config, name  # noqa: E402
+from kaiji_app import lang, name  # noqa: E402
 
 
 class NameTests(unittest.TestCase):
@@ -39,7 +39,11 @@ class NameTests(unittest.TestCase):
         languages, region = name.device()
         self.assertTrue(all(isinstance(tag, str) for tag in languages))
         self.assertIsInstance(region, str)
-        self.assertEqual(config.APP_TITLE, name.title(languages, region))
+        lang.use("en")
+        self.assertEqual(lang.app_title(), name.title(languages, region))
+        lang.use("zh-TW")                             # asked for in Settings, on any PC
+        self.addCleanup(lang.use, "en")
+        self.assertEqual(lang.app_title(), "KaiJi 開吉")
         if sys.platform == "win32":
             self.assertTrue(languages)                # Windows always has a regional format
 

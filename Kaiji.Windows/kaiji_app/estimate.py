@@ -7,6 +7,7 @@ entries per month lately, spread evenly over the days ahead."""
 import dataclasses
 import math
 
+from .lang import tr, trn
 from .ledger import DAY, add_months, occurrences
 from .store import Rule
 
@@ -140,17 +141,24 @@ def months_between(a, b):
     return months, (b - add_months(a, months)).days
 
 
-def span_text(a, b):
+def span_text(a, b, after_in=False):
     """How long it is from a to b: "12 days", "9 months and 4 days", "2 years and 3 months"
-    (from a year on, the days are left out)."""
-    def count(n, unit):
-        return f"{n} {unit}{'' if n == 1 else 's'}"
-
-    months, days = months_between(a, b)
-    if months >= 12:
-        parts = [count(months // 12, "year")] + ([count(months % 12, "month")] if months % 12 else [])
-    elif months:
-        parts = [count(months, "month")] + ([count(days, "day")] if days else [])
+    (from a year on, the days are left out). after_in: as it is said after "in" ("in 9 months and
+    4 days"), which changes the words in German."""
+    if after_in:
+        def years(n): return trn(n, "{n} year##after in", "{n} years##after in")
+        def months(n): return trn(n, "{n} month##after in", "{n} months##after in")
+        def days(n): return trn(n, "{n} day##after in", "{n} days##after in")
     else:
-        parts = [count(days, "day")]
-    return " and ".join(parts)
+        def years(n): return trn(n, "{n} year", "{n} years")
+        def months(n): return trn(n, "{n} month", "{n} months")
+        def days(n): return trn(n, "{n} day", "{n} days")
+
+    m, d = months_between(a, b)
+    if m >= 12:
+        parts = [years(m // 12)] + ([months(m % 12)] if m % 12 else [])
+    elif m:
+        parts = [months(m)] + ([days(d)] if d else [])
+    else:
+        parts = [days(d)]
+    return tr("{a} and {b}##a length of time", a=parts[0], b=parts[1]) if len(parts) > 1 else parts[0]

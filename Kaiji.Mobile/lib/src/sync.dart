@@ -17,6 +17,8 @@ import 'package:postgres/postgres.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 
+import 'dates.dart' show fmtDate;
+import 'lang.dart' show tr, trn;
 import 'store.dart';
 
 const schemaVersion = 1;
@@ -70,12 +72,19 @@ String _upsert(String table, int count) {
 typedef SyncRow = Map<String, Object?>;
 typedef SyncRows = Map<String, List<SyncRow>>;
 
+/// With a full stop: what the server says in its own words may have none, and more follows it.
+String _sentence(String text) => RegExp(r'[.!?。]$').hasMatch(text) ? text : '$text.';
+
 /// Why a round didn't happen. [kind]: "offline" (the server can't be reached: try again later),
 /// "denied" (the sign-in, the database or its rights need fixing), "newer" (a newer Kaiji set up
-/// the server) or "failed".
+/// the server) or "failed" (what went wrong as it was reported, in its own words).
 class SyncError implements Exception {
-  const SyncError(this.kind, this.message, [this.detail = '']);
-  final String kind, message, detail;
+  const SyncError(this.kind, this._text, [this.detail = '']);
+  final String kind, detail;
+  final String Function() _text;
+
+  /// In the app's language now, which can have changed since sync stopped.
+  String get message => _text();
 
   @override
   String toString() => message;
@@ -83,27 +92,36 @@ class SyncError implements Exception {
 
 SyncError _error(Object e, String host) {
   if (e is SyncError) return e;
+  String away() => tr("Can't reach {host}.", {'host': host});
   if (e is ServerException) {
     final code = e.code ?? '', text = e.message;
     if (text.contains('pg_hba.conf')) {
-      return SyncError('denied',
-          "The server doesn't let this phone in: it needs a line for it in pg_hba.conf (see the README).", text);
+      return SyncError(
+          'denied',
+          () => tr("The server doesn't let this phone in: it needs a line for it in pg_hba.conf (see the README)."),
+          text);
     }
-    if (code.startsWith('28')) return SyncError('denied', "The server didn't accept the user name and password.", text);
-    if (code == '3D000') return SyncError('denied', "That database isn't on the server.", text);
-    if (code == '42501') return SyncError('denied', "This user can't make KaiJi's tables in that database.", text);
-    if (code.startsWith('57') || code.startsWith('08')) return SyncError('offline', "Can't reach $host.", text);
-    return SyncError('failed', text);
+    if (code.startsWith('28')) {
+      return SyncError('denied', () => tr("The server didn't accept the user name and password."), text);
+    }
+    if (code == '3D000') return SyncError('denied', () => tr("That database isn't on the server."), text);
+    if (code == '42501') {
+      return SyncError('denied', () => tr("This user can't make KaiJi's tables in that database."), text);
+    }
+    if (code.startsWith('57') || code.startsWith('08')) return SyncError('offline', away, text);
+    return SyncError('failed', () => text);
   }
   if (e is PgException && e.message.contains('does not support SSL')) {
-    return SyncError('denied',
-        "The server doesn't take encrypted connections: turn off “Encrypted connection”, or set up TLS on the server.",
+    return SyncError(
+        'denied',
+        () => tr("The server doesn't take encrypted connections: turn off “Encrypted connection”, or set up TLS on "
+            'the server.##the box to turn off says “Encrypted connection (TLS)”'),
         e.message);
   }
   if (e is SocketException || e is TimeoutException || e is PgException) {
-    return SyncError('offline', "Can't reach $host.", '$e');
+    return SyncError('offline', away, '$e');
   }
-  return SyncError('failed', '$e');
+  return SyncError('failed', () => '$e');
 }
 
 /// Kaiji's tables on the server. [open] it, use it, [close] it: one connection.
@@ -163,7 +181,7 @@ class Remote {
         }
         final version = await s.execute("SELECT value FROM kaiji.info WHERE key = 'schema_version'");
         if (int.parse(version.first.first as String) > schemaVersion) {
-          throw const SyncError('newer', 'A newer KaiJi set up the server: update this one to sync.');
+          throw SyncError('newer', () => tr('A newer KaiJi set up the server: update this one to sync.'));
         }
         final found = await s.execute(
             'SELECT ${[for (final t in columns.keys) 'EXISTS (SELECT 1 FROM kaiji.$t WHERE NOT deleted)'].join(' OR ')}');
@@ -671,7 +689,7 @@ class Syncer extends ChangeNotifier {
     } on SyncError catch (e) {
       result = e;
     } catch (e) {
-      result = SyncError('failed', '$e');
+      result = SyncError('failed', () => '$e');
     }
     if (round != _round) return;
     busy = false;
@@ -682,12 +700,16 @@ class Syncer extends ChangeNotifier {
       error = result;
       if (result.kind == 'offline') {
         state = 'offline';
-        if (manual) onReport?.call("Couldn't sync: ${result.message}");
+        if (manual) {
+          onReport?.call(tr("Couldn't sync: {error}##{error} is a sentence of its own", {'error': result.message}));
+        }
       } else {
         // no point trying every minute until the settings or the server change
         state = 'stopped';
         _timer?.cancel();
-        if (before != 'stopped' || manual) onReport?.call('Sync stopped: ${result.message}');
+        if (before != 'stopped' || manual) {
+          onReport?.call(tr('Sync stopped: {error}##{error} is a sentence of its own', {'error': result.message}));
+        }
       }
     } else {
       _prepared = _prepared || prepared;
@@ -697,7 +719,7 @@ class Syncer extends ChangeNotifier {
       final (rows, cursor) = result as (SyncRows, int);
       if (await finish(store.db, todo!, rows, cursor)) await onChanged();
       last = await lastSync(store.db);
-      if (manual) onReport?.call('Synced with ${settings.host}');
+      if (manual) onReport?.call(tr('Synced with {host}', {'host': settings.host}));
     }
     waitingChanges = await waiting(store.db);
     notifyListeners();
@@ -709,21 +731,31 @@ class Syncer extends ChangeNotifier {
     final host = settings.host;
     switch (state) {
       case 'off':
-        return 'Off: your data is only on this phone';
+        return tr('Off: your data is only on this phone');
       case 'stopped':
-        return 'Stopped: ${error?.message} Fix it in Sync, or try Sync now.';
+        return tr(
+            'Stopped: {error} Fix it in Sync, or try Sync now.##{error} is a sentence of its own; “Sync” is the page '
+            '“Sync with PostgreSQL”, and “Sync now” a button on it',
+            {'error': _sentence(error?.message ?? '')});
       case 'offline':
         final n = waitingChanges;
-        return "Can't reach $host right now, trying again every minute."
-            '${n > 0 ? ' $n ${n == 1 ? 'change waits' : 'changes wait'} to go up.' : ''}';
+        if (n > 0) {
+          return trn(
+              n,
+              "Can't reach {host} right now, trying again every minute. {n} change waits to go up.",
+              "Can't reach {host} right now, trying again every minute. {n} changes wait to go up.",
+              {'host': host});
+        }
+        return tr("Can't reach {host} right now, trying again every minute.", {'host': host});
     }
     final at = last;
-    if (at == null) return 'Connecting to $host…';
+    if (at == null) return tr('Connecting to {host}…', {'host': host});
     final now = DateTime.now();
     final time = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
     final sameDay = at.year == now.year && at.month == now.month && at.day == now.day;
-    return 'Synced with $host ${sameDay ? 'at $time' : 'on ${at.year}/${at.month.toString().padLeft(2, '0')}/'
-        '${at.day.toString().padLeft(2, '0')} at $time'}';
+    return sameDay
+        ? tr('Synced with {host} at {time}', {'host': host, 'time': time})
+        : tr('Synced with {host} on {date} at {time}', {'host': host, 'date': fmtDate(at), 'time': time});
   }
 
   /// Turn sync on with these settings. [first]: "take" (this phone gets the server's data),

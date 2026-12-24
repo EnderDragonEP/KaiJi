@@ -9,12 +9,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../dates.dart';
+import '../lang.dart' as lang;
+import '../lang.dart' show tr, trn;
 import '../models.dart';
 import '../money.dart' as money;
 import 'look.dart';
 
 const _maxBar = 24.0;
 const _radius = 4.0;
+const _barName = 104.0; // the room of a category's name beside its bar
+const _margin = 12.0; // room beside a chart, in its card
 
 /// Round tick values (in cents) covering [lo, hi]: steps of 1, 2 or 5 x 10^n units.
 List<int> niceTicks(int lo, int hi, [int count = 4]) {
@@ -39,9 +43,22 @@ Path _dashed(Path source, double dash, double gap) {
   return out;
 }
 
-TextPainter _layout(String text, TextStyle style, [TextScaler scaler = TextScaler.noScaling]) =>
-    TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler)
-      ..layout();
+/// The locale is for Chinese, Japanese and Korean, which write some characters differently.
+TextPainter _layout(String text, TextStyle style, [TextScaler scaler = TextScaler.noScaling]) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+    locale: lang.locale)
+  ..layout();
+
+/// A readout's heading: Fri 2026/10/30.
+String dayTitle(DateTime d) => tr('{weekday} {date}##a short weekday and a date: Fri 2026/10/30',
+    {'weekday': weekdayShort(d.weekday), 'date': fmtDate(d)});
+
+/// 83% of the income, or of the spending, by the color key of the one that is meant.
+String shareText(String key, String percent) => key == 'income'
+    ? tr('{percent} of income', {'percent': percent})
+    : tr('{percent} of spending', {'percent': percent});
 
 /// Colors and text styles the painters need, taken from the theme once per build.
 class _Ink {
@@ -104,6 +121,9 @@ class _Readout extends StatelessWidget {
   final List<InlineSpan> spans;
   final bool wraps; // a sentence too long for a line goes on, where one line would cut a figure off
 
+  /// Two series of values are a line in English, and often more than one in another language.
+  static bool longer(int series) => series > 1 && lang.code != 'en';
+
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: secondaryText(context));
@@ -113,9 +133,13 @@ class _Readout extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 40),
           child: Text.rich(TextSpan(children: spans), style: style));
     }
+    final line = Text.rich(TextSpan(children: spans), maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    // a translation that is too long for the line is written smaller, not cut off
     return SizedBox(
       height: 20,
-      child: Text.rich(TextSpan(children: spans), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+      child: lang.code == 'en'
+          ? line
+          : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: line),
     );
   }
 }
@@ -151,7 +175,7 @@ class ColumnChart extends StatefulWidget {
     this.planned,
     this.reference,
     this.height = 200,
-    this.empty = 'Nothing to show yet.',
+    this.empty,
   });
   final List<String> labels; // x-axis text per slot, "" to skip
   final List<String> titles; // readout heading per slot
@@ -159,7 +183,7 @@ class ColumnChart extends StatefulWidget {
   final List<bool>? planned;
   final (int, String)? reference;
   final double height;
-  final String empty;
+  final String? empty; // what it says without data
 
   @override
   State<ColumnChart> createState() => _ColumnChartState();
@@ -178,7 +202,7 @@ class _ColumnChartState extends State<ColumnChart> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isEmpty) return _Empty(widget.empty, widget.height);
+    if (_isEmpty) return _Empty(widget.empty ?? tr('Nothing to show yet.'), widget.height);
     final ink = _Ink(context);
     // what's selected, unless the range changed under it
     final i = selected != null && selected! < widget.labels.length ? selected : null;
@@ -189,15 +213,16 @@ class _ColumnChartState extends State<ColumnChart> {
         const SizedBox(height: 6),
       ],
       _Readout(i == null
-          ? [const TextSpan(text: 'Tap a column for its amount')]
+          ? [TextSpan(text: tr('Tap a column for its amount'))]
           : [
               TextSpan(text: '${widget.titles[i]}   '),
               for (final (name, key, values) in widget.series) ...[
                 _value(money.fmt(values[i]), ink.of(key)),
                 TextSpan(text: ' $name   '),
               ],
-              if (widget.planned?[i] ?? false) const TextSpan(text: 'planned'),
-            ]),
+              if (widget.planned?[i] ?? false)
+                TextSpan(text: tr('planned##after the amounts of a day or a month to come')),
+            ], wraps: _Readout.longer(widget.series.length)),
       const SizedBox(height: 4),
       LayoutBuilder(builder: (context, box) {
         void pick(Offset at) => _select(at, box.maxWidth, painter.plotOf);
@@ -297,54 +322,57 @@ class _ColumnPainter extends CustomPainter {
 
 /// Ranked horizontal bars: icon, name, the bar and its amount with the share at the tip.
 class BarList extends StatelessWidget {
-  const BarList({super.key, required this.rows, required this.colorKey, this.empty = 'Nothing to show yet.'});
+  const BarList({super.key, required this.rows, required this.colorKey, this.empty});
   final List<(String, String, int, int)> rows; // (icon, name, cents, count), largest first
   final String colorKey;
-  final String empty;
+  final String? empty;
 
   @override
   Widget build(BuildContext context) {
-    if (rows.isEmpty) return _Empty(empty, 84);
+    if (rows.isEmpty) return _Empty(empty ?? tr('Nothing to show yet.'), 84);
     final total = rows.fold(0, (s, r) => s + r.$3);
     final peak = rows.first.$3;
     final style = Theme.of(context).textTheme.bodySmall!;
     // room after the longest bar for the widest amount and a share, at the phone's text size
     final scaler = MediaQuery.textScalerOf(context);
     double width(String text) => _layout(text, style, scaler).width;
-    final labelWidth = rows.map((r) => width(money.fmt(r.$3))).reduce(math.max) + width('100%') + 14;
+    final labelWidth = rows.map((r) => width(money.fmt(r.$3))).reduce(math.max) + width(lang.percent(1)) + 14;
     final color = series(context, colorKey);
-    return Column(children: [
-      for (final (icon, name, cents, count) in rows)
-        Tooltip(
-          message: '$count ${count == 1 ? 'entry' : 'entries'} · average ${money.fmt(cents ~/ count)}',
-          child: SizedBox(
-            height: 32,
-            child: Row(children: [
-              Icon(categoryIcon(icon), size: 18, color: Theme.of(context).colorScheme.onSurface),
-              const SizedBox(width: 8),
-              SizedBox(width: 104, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
-              Expanded(
-                child: LayoutBuilder(builder: (context, box) {
-                  final span = math.max(4.0, box.maxWidth - labelWidth);
-                  return Row(children: [
-                    Container(
-                      width: math.max(2.0, cents / peak * span),
-                      height: 12,
-                      decoration: BoxDecoration(
-                          color: color, borderRadius: const BorderRadius.horizontal(right: Radius.circular(_radius))),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(money.fmt(cents), style: style),
-                    const SizedBox(width: 6),
-                    Text('${(cents / total * 100).round()}%',
-                        style: style.copyWith(color: secondaryText(context))),
-                  ]);
-                }),
-              ),
-            ]),
+    final longest = rows.map((r) => width(r.$2)).reduce(math.max).ceilToDouble();
+    return LayoutBuilder(builder: (context, box) {
+      final room = box.maxWidth - 18 - 8 - labelWidth; // for the names and the bars
+      // the built-in names are longer in some languages: they get what the bars can spare
+      final nameWidth =
+          lang.code == 'en' ? _barName : math.max(_barName, math.min(longest + 8, math.min(140.0, room - 64)));
+      final span = math.max(4.0, room - nameWidth);
+      return Column(children: [
+        for (final (icon, name, cents, count) in rows)
+          Tooltip(
+            message: '${trn(count, '{n} entry', '{n} entries')} · '
+                '${tr('average {amount}##for each entry', {'amount': money.fmt(cents ~/ count)})}',
+            child: SizedBox(
+              height: 32,
+              child: Row(children: [
+                Icon(categoryIcon(icon), size: 18, color: Theme.of(context).colorScheme.onSurface),
+                const SizedBox(width: 8),
+                SizedBox(
+                    width: nameWidth,
+                    child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+                Container(
+                  width: math.max(2.0, cents / peak * span),
+                  height: 12,
+                  decoration: BoxDecoration(
+                      color: color, borderRadius: const BorderRadius.horizontal(right: Radius.circular(_radius))),
+                ),
+                const SizedBox(width: 6),
+                Text(money.fmt(cents), style: style),
+                const SizedBox(width: 6),
+                Text(lang.percent(cents / total), style: style.copyWith(color: secondaryText(context))),
+              ]),
+            ),
           ),
-        ),
-    ]);
+      ]);
+    });
   }
 }
 
@@ -355,7 +383,7 @@ const _flowGap = 8.0; // between two nodes of a column
 const _flowRow = 32.0; // the least height a node takes with its two lines of label
 const _flowThin = 2.0; // the thinnest a node is drawn
 const _flowTop = 22.0, _flowBottom = 4.0; // room for the total's label; under the columns
-const _flowName = 110.0; // the widest a label gets before it's cut short
+double get _flowName => lang.code == 'en' ? 110 : 140; // the widest a label gets before it's cut short
 const _flowMin = 44.0; // the least width of a ribbon: labels give way to it
 
 /// Where the money came from and where it went (a Sankey diagram): the sources on the left flow
@@ -367,12 +395,12 @@ class FlowChart extends StatefulWidget {
     super.key,
     required this.sources,
     required this.uses,
-    this.total = 'Income',
-    this.empty = 'Nothing to show yet.',
+    this.total,
+    this.empty,
   });
   final List<(String, int, String)> sources, uses; // (name, cents, color key) from the top down
-  final String total; // what the two sides add up to is called, above the middle node
-  final String empty;
+  final String? total; // what the two sides add up to is called, above the middle node: Income
+  final String? empty;
 
   @override
   State<FlowChart> createState() => _FlowChartState();
@@ -385,8 +413,8 @@ class _FlowChartState extends State<FlowChart> {
   Widget build(BuildContext context) {
     final sources = [for (final r in widget.sources) if (r.$2 > 0) r];
     final uses = [for (final r in widget.uses) if (r.$2 > 0) r];
-    if (sources.isEmpty || uses.isEmpty) return _Empty(widget.empty, 84);
-    final ink = _Ink(context);
+    if (sources.isEmpty || uses.isEmpty) return _Empty(widget.empty ?? tr('Nothing to show yet.'), 84);
+    final ink = _Ink(context), total = widget.total ?? tr('Income');
     // a row more than the labels need, so that the larger amounts have height to show it in
     final height = _flowTop + math.max(180.0, math.max(sources.length, uses.length) * 46.0) + _flowBottom;
     int sum(List<(String, int, String)> rows, String key) =>
@@ -398,18 +426,22 @@ class _FlowChartState extends State<FlowChart> {
     if (sel != null && sel.$1 != 'total' && sel.$2 >= (sel.$1 == 'source' ? sources : uses).length) sel = null;
     final List<InlineSpan> readout;
     if (sel == null) {
-      readout = [const TextSpan(text: 'Tap a flow for its share')];
+      readout = [TextSpan(text: tr('Tap a flow for its share'))];
     } else if (sel.$1 == 'total') {
       final drawn = sum(sources, 'balance'), saved = sum(uses, 'balance');
       readout = [
-        TextSpan(text: widget.total),
+        TextSpan(text: total),
         for (final (cents, color, what) in [
-          (income, ink.income, ' in'),
-          (drawn, ink.balance, ' from your balance'),
-          (spending, ink.expense, ' out'),
-          (saved, ink.balance, ' left'),
+          (income, ink.income, tr('in##after an amount: NT\$5,000 came in')),
+          (drawn, ink.balance, tr('from your balance##after an amount: NT\$5,000 from your balance')),
+          (spending, ink.expense, tr('out##after an amount: NT\$5,000 went out')),
+          (saved, ink.balance, tr('left##after an amount: NT\$5,000 left over')),
         ])
-          if (cents > 0) ...[const TextSpan(text: '   '), _value(money.fmt(cents), color), TextSpan(text: what)],
+          if (cents > 0) ...[
+            const TextSpan(text: '   '),
+            _value(money.fmt(cents), color),
+            TextSpan(text: ' $what'),
+          ],
       ];
     } else {
       final (name, cents, key) = (sel.$1 == 'source' ? sources : uses)[sel.$2];
@@ -420,7 +452,8 @@ class _FlowChartState extends State<FlowChart> {
       readout = [
         TextSpan(text: '$name   '),
         _value(money.fmt(cents), ink.of(key)),
-        if (whole > 0) TextSpan(text: '   ${(cents / whole * 100).round()}% of ${ofIncome ? 'income' : 'spending'}'),
+        if (whole > 0)
+          TextSpan(text: '   ${shareText(ofIncome ? 'income' : 'expense', lang.percent(cents / whole))}'),
       ];
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -431,7 +464,7 @@ class _FlowChartState extends State<FlowChart> {
         return GestureDetector(
           onTapDown: (e) => setState(() => selected = layout.hit(e.localPosition)),
           child: CustomPaint(
-              size: Size(box.maxWidth, height), painter: _FlowPainter(layout, widget.total, ink, sel)),
+              size: Size(box.maxWidth, height), painter: _FlowPainter(layout, total, ink, sel)),
         );
       }),
     ]);
@@ -584,7 +617,11 @@ class _FlowLayout {
 
 /// [text] on one line, cut short with an ellipsis past [width].
 TextPainter _fit(String text, TextStyle style, double width) => TextPainter(
-    text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, maxLines: 1, ellipsis: '…')
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+    ellipsis: '…',
+    locale: lang.locale)
   ..layout(maxWidth: math.max(8, width));
 
 class _FlowPainter extends CustomPainter {
@@ -667,7 +704,7 @@ class _BalanceChartState extends State<BalanceChart> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isEmpty) return _Empty('Nothing to show yet.', widget.height);
+    if (_isEmpty) return _Empty(tr('Nothing to show yet.'), widget.height);
     final ink = _Ink(context);
     // what's selected, unless the range changed under it
     final i = selected != null && selected! < widget.days.length ? selected : null;
@@ -675,9 +712,9 @@ class _BalanceChartState extends State<BalanceChart> {
     final d = i != null ? widget.days[i] : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _Readout(d == null
-          ? [const TextSpan(text: 'Drag across the line to read a day')]
+          ? [TextSpan(text: tr('Drag across the line to read a day'))]
           : [
-              TextSpan(text: '${weekdaysShort[d.day.weekday - 1]} ${fmtDate(d.day)}   '),
+              TextSpan(text: '${dayTitle(d.day)}   '),
               _value((d.day.isAfter(widget.today) ? '≈ ' : '') + money.fmt(d.balance), ink.balance),
               if (d.income > 0) TextSpan(text: '   ${money.fmt(d.income, sign: true)}'),
               if (d.expense > 0) TextSpan(text: '   ${money.fmt(-d.expense)}'),
@@ -757,16 +794,16 @@ class _BalancePainter extends CustomPainter {
     final ti = todayIndex;
     final future = days.last.day.isAfter(chart.today);
     // the points that get a dot and a label: today, the lowest point ahead and the last day
-    final marks = <(int, String, bool)>[(ti, '', false)];
+    final marks = [(ti, false)];
     if (future) {
       var low = ti + 1;
       for (var i = ti + 1; i < n; i++) {
         if (days[i].balance < days[low].balance) low = i;
       }
-      if (days[low].balance < days[ti].balance && low != n - 1) marks.add((low, 'Low ', true));
-      marks.add((n - 1, '', false));
+      if (days[low].balance < days[ti].balance && low != n - 1) marks.add((low, true));
+      marks.add((n - 1, false));
     }
-    final dots = [for (final (i, _, _) in marks) Rect.fromCircle(center: points[i], radius: 6)];
+    final dots = [for (final (i, _) in marks) Rect.fromCircle(center: points[i], radius: 6)];
 
     // a soft wash under the line, fading out towards the bottom
     final area = Path()..moveTo(points.first.dx, plot.bottom);
@@ -793,12 +830,14 @@ class _BalancePainter extends CustomPainter {
             ..color = ink.critical
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.2);
-      final tp = _layout('Minimum ${money.fmt(chart.floor)}', ink.axis.copyWith(color: ink.critical));
+      final tp = _layout(
+          tr('Minimum {amount}##at a line: the balance to stay above', {'amount': money.fmt(chart.floor)}),
+          ink.axis.copyWith(color: ink.critical));
       // above the line at its left end; under a dot there, at its right end (clear of the last
       // day's dot) or in its middle
       final spots = [
         for (final x in [plot.left + 4, plot.right - tp.width - 10, plot.center.dx - tp.width / 2])
-          Offset(x, y - 15) & tp.size,
+          Offset(x, y - math.max(15.0, tp.height + 1)) & tp.size, // Korean letters are taller
       ];
       floorLabel = spots.where((b) => !dots.any((d) => d.overlaps(b))).firstOrNull ?? spots.first;
       tp.paint(canvas, floorLabel.topLeft);
@@ -819,8 +858,10 @@ class _BalancePainter extends CustomPainter {
     if (!chart.today.isBefore(days.first.day) && !chart.today.isAfter(days.last.day)) {
       final x = xOf(ti).roundToDouble() + 0.5;
       canvas.drawLine(Offset(x, plot.top - 2), Offset(x, plot.bottom), Paint()..color = ink.axis.color!);
-      final tp = _layout('Today', ink.axis);
-      todayLabel = Offset(x - tp.width / 2, 0) & tp.size;
+      final tp = _layout(tr('Today##the day'), ink.axis);
+      // a longer word than the English one, at an end of the chart, stays in the card's margin
+      final left = math.max(-_margin, math.min(x - tp.width / 2, size.width + _margin - tp.width));
+      todayLabel = Offset(left, 0) & tp.size;
       tp.paint(canvas, todayLabel.topLeft);
     }
 
@@ -845,14 +886,15 @@ class _BalancePainter extends CustomPainter {
     // direct labels, each above its dot or below it (the low one below first: the line rises on
     // both sides of it), or left out when neither clears the dots and the other labels
     final taken = [...dots, ?floorLabel];
-    for (final (i, prefix, under) in marks) {
+    for (final (i, lowest) in marks) {
       final p = points[i];
-      final approx = days[i].day.isAfter(chart.today) ? '≈ ' : '';
-      final tp = _layout(prefix + approx + money.fmt(days[i].balance), ink.label);
-      final left = (p.dx - tp.width / 2).clamp(plot.left, plot.right - tp.width);
+      final amount = (days[i].day.isAfter(chart.today) ? '≈ ' : '') + money.fmt(days[i].balance);
+      final tp = _layout(
+          lowest ? tr("Low {amount}##the lowest point of the balance's line", {'amount': amount}) : amount, ink.label);
+      final left = math.max(plot.left, math.min(p.dx - tp.width / 2, plot.right - tp.width));
       final above = Rect.fromLTWH(left, p.dy - tp.height - 8, tp.width, tp.height);
       final below = Rect.fromLTWH(left, p.dy + 8, tp.width, tp.height);
-      final box = (under ? [below, above] : [above, below])
+      final box = (lowest ? [below, above] : [above, below])
           .where((b) => b.top >= plot.top && b.bottom <= plot.bottom && !taken.any((t) => t.overlaps(b)))
           .firstOrNull;
       _dot(canvas, p);
@@ -900,7 +942,8 @@ class _BalancePainter extends CustomPainter {
   /// The target's name and amount at an end of its line (or in its middle), above it or below:
   /// the first of those places that is clear of the other labels and of the balance line.
   void _targetLabel(Canvas canvas, Rect plot, double y, List<Offset> points, List<Rect> taken) {
-    final tp = _layout('Target ${money.fmt(chart.target!)}', ink.axis.copyWith(color: ink.secondary));
+    final tp = _layout(tr('Target {amount}##the balance to reach', {'amount': money.fmt(chart.target!)}),
+        ink.axis.copyWith(color: ink.secondary));
     final w = tp.width + 8, h = tp.height + 2;
     final spots = [
       for (final x in [plot.left + 4, plot.right - w, plot.center.dx - w / 2])

@@ -13,9 +13,10 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QSizePolicy, QWidget
 from qfluentwidgets import ToolTip, getFont, isDarkTheme
 
-from . import fluent, money
+from . import fluent, lang, money
 from .fluent import color
-from .ledger import MONTHS_SHORT, WEEKDAY_SHORT, fmt_date
+from .lang import tr, trn
+from .ledger import fmt_date, fmt_short, month_short, weekday_short
 
 MAX_BAR = 24                  # bar thickness cap
 RADIUS = 4                    # rounded data-end
@@ -63,6 +64,19 @@ def bar_path(rect, radius):
     return path
 
 
+def day_title(day):
+    """A tooltip's heading: Fri 2026/10/30."""
+    return tr("{weekday} {date}##a short weekday and a date: Fri 2026/10/30",
+              weekday=weekday_short(day), date=fmt_date(day))
+
+
+def share_text(key, percent):
+    """83% of the income, or of the spending, by the color key of the one that is meant."""
+    if key == "income":
+        return tr("{percent} of income", percent=percent)
+    return tr("{percent} of spending", percent=percent)
+
+
 def tip_row(key, value, label):
     """A tooltip line: a short stroke in the series color, the value in bold, then its label."""
     return (f"<div><span style='color:{fluent.hex_color(key)}'>━━</span>&nbsp; "
@@ -71,6 +85,10 @@ def tip_row(key, value, label):
 
 def tip_head(text):
     return f"<div style='margin-bottom:3px'>{html.escape(text)}</div>"
+
+
+def tip_line(text):
+    return f"<div>{html.escape(text)}</div>"
 
 
 class ChartTip:
@@ -107,11 +125,11 @@ class ChartTip:
 class Chart(QWidget):
     """Hover tracking, the tooltip, an empty state and the value axis shared by the charts."""
 
-    def __init__(self, empty="Nothing to show yet.", parent=None):
+    def __init__(self, empty="", parent=None):
         super().__init__(parent)
         self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.empty_text = empty
+        self.empty_text = empty or tr("Nothing to show yet.")
         self.hover = None
         self.tip = ChartTip(self)
         fluent.on_theme_change(self.update)
@@ -170,15 +188,16 @@ class Chart(QWidget):
             p.setBrush(color(key))
             p.drawRoundedRect(QRectF(x, y + 3, 10, 10), 2, 2)
             p.setPen(color("secondary"))
-            p.drawText(QRectF(x + 15, y, 200, 16), Qt.AlignLeft | Qt.AlignVCenter, name)
-            x += 15 + fm.horizontalAdvance(name) + 18
+            w = fm.horizontalAdvance(name)
+            p.drawText(QRectF(x + 15, y, w + 2, 16), Qt.AlignLeft | Qt.AlignVCenter, name)
+            x += 15 + w + 18
 
 
 class ColumnChart(Chart):
     """Columns per slot (a day or a month) for one or two series from a zero baseline. Planned
     values (after today) are lighter; a dashed line can mark a reference such as the average."""
 
-    def __init__(self, empty="Nothing to show yet.", height=260, parent=None):
+    def __init__(self, empty="", height=260, parent=None):
         super().__init__(empty, parent)
         self.setFixedHeight(height)
         self.labels, self.titles, self.series, self.planned, self.ref = [], [], [], [], None
@@ -287,7 +306,7 @@ class ColumnChart(Chart):
         text = tip_head(self.titles[i])
         text += "".join(tip_row(key, money.fmt(values[i]), name) for name, key, values in self.series)
         if self.planned[i]:
-            text += "<div>Planned</div>"
+            text += tip_line(tr("Planned"))
         self.set_hover(i, text, e.globalPosition().toPoint())
 
 
@@ -296,14 +315,15 @@ class BarList(Chart):
 
     ROW = 34
 
-    def __init__(self, empty="Nothing to show yet.", parent=None):
+    def __init__(self, empty="", parent=None):
         super().__init__(empty, parent)
-        self.rows, self.key, self.noun = [], "expense", "spending"
+        self.rows, self.key = [], "expense"
         self.setFixedHeight(self.ROW * 3)
 
-    def set_data(self, rows, key, noun):
-        """rows: [(FluentIcon, name, cents, count)], largest first; key: series color."""
-        self.rows, self.key, self.noun = rows, key, noun
+    def set_data(self, rows, key):
+        """rows: [(FluentIcon, name, cents, count)], largest first; key: series color, and what
+        the rows are a share of ("income" or "expense")."""
+        self.rows, self.key = rows, key
         self.setFixedHeight(max(3, len(rows)) * self.ROW + 4)
         self.set_hover(None)
         self.update()
@@ -316,7 +336,7 @@ class BarList(Chart):
 
     def _label(self, row):
         total = sum(r[2] for r in self.rows)
-        return f"{money.fmt(row[2])}   {row[2] / total:.0%}" if total else money.fmt(row[2])
+        return f"{money.fmt(row[2])}   {lang.percent(row[2] / total)}" if total else money.fmt(row[2])
 
     def paintEvent(self, e):
         p = self.painter()
@@ -349,7 +369,7 @@ class BarList(Chart):
             p.setFont(getFont(12))
             p.setPen(color("secondary"))
             p.drawText(QRectF(bar.right() + 8 + amount_w + 8, y, label_w, self.ROW),
-                       Qt.AlignLeft | Qt.AlignVCenter, f"{cents / total:.0%}" if total else "")
+                       Qt.AlignLeft | Qt.AlignVCenter, lang.percent(cents / total) if total else "")
 
     def mouseMoveEvent(self, e):
         i = int((e.position().y() - 2) // self.ROW)
@@ -359,9 +379,9 @@ class BarList(Chart):
         _, name, cents, count = self.rows[i]
         total = sum(r[2] for r in self.rows)
         text = tip_head(name) + tip_row(self.key, money.fmt(cents),
-                                        f"{cents / total:.0%} of {self.noun}")
-        text += (f"<div>{count} {'entry' if count == 1 else 'entries'} · "
-                 f"average {money.fmt(cents // count)}</div>")
+                                        share_text(self.key, lang.percent(cents / total)))
+        text += tip_line(trn(count, "{n} entry", "{n} entries") + " · "
+                         + tr("average {amount}##for each entry", amount=money.fmt(cents // count)))
         self.set_hover(i, text, e.globalPosition().toPoint())
 
 
@@ -379,12 +399,12 @@ class FlowChart(Chart):
     NAME = 170                    # the widest a name gets before it's cut short
     FLOW = 110                    # the least width of a ribbon: names give way to it
 
-    def __init__(self, empty="Nothing to show yet.", parent=None):
+    def __init__(self, empty="", parent=None):
         super().__init__(empty, parent)
-        self.sources, self.uses, self.total = [], [], "Income"
+        self.sources, self.uses, self.total = [], [], ""
         self.setFixedHeight(140)
 
-    def set_data(self, sources, uses, total="Income"):
+    def set_data(self, sources, uses, total):
         """sources, uses: [(name, cents, color key)] from the top down, both adding up to the same
         amount; total: what that amount is called, above the middle node."""
         self.sources = [r for r in sources if r[1] > 0]
@@ -566,10 +586,11 @@ class FlowChart(Chart):
             drawn = sum(c for _, c, key in self.sources if key == "balance")
             saved = sum(c for _, c, key in self.uses if key == "balance")
             text = tip_head(self.total)
-            for key, cents, label in (("income", income, "came in"),
-                                      ("balance", drawn, "from your balance"),
-                                      ("expense", spending, "went out"),
-                                      ("balance", saved, "left over")):
+            for key, cents, label in (
+                    ("income", income, tr("came in##after an amount: NT$5,000 came in")),
+                    ("balance", drawn, tr("from your balance##after an amount: NT$5,000 from your balance")),
+                    ("expense", spending, tr("went out##after an amount: NT$5,000 went out")),
+                    ("balance", saved, tr("left over##after an amount: NT$5,000 left over"))):
                 if cents:
                     text += tip_row(key, money.fmt(cents), label)
             return text
@@ -577,9 +598,10 @@ class FlowChart(Chart):
         # what came in is a share of the income, and so is what's left of it; what went out is
         # a share of the spending, and so is what the balance paid of it
         of_income = (kind == "source") == (key != "balance")
-        whole, noun = (income, "income") if of_income else (spending, "spending")
+        whole, part_of = (income, "income") if of_income else (spending, "expense")
         share = math.floor(cents / whole * 100 + 0.5) if whole else 0      # a half goes up, as on the phone
-        return tip_head(name) + tip_row(key, money.fmt(cents), f"{share}% of {noun}" if whole else "")
+        return tip_head(name) + tip_row(key, money.fmt(cents),
+                                        share_text(part_of, tr("{n}%", n=share)) if whole else "")
 
     def mouseMoveEvent(self, e):
         hit = self.hit(e.position())
@@ -591,7 +613,7 @@ class BalanceChart(Chart):
     and a dashed line at the minimum balance, and at an amount to reach if there's one. A
     crosshair snaps to the nearest day."""
 
-    def __init__(self, empty="Nothing to show yet.", height=260, parent=None):
+    def __init__(self, empty="", height=260, parent=None):
         super().__init__(empty, parent)
         self.setFixedHeight(height)
         self.days, self.today, self.floor, self.target = [], None, 0, None
@@ -676,19 +698,21 @@ class BalanceChart(Chart):
 
         # direct labels: today, the lowest point ahead, the last day. Where they go is worked out
         # before anything is drawn, so that the lines' own labels can keep clear of them.
-        marks = [(ti, "")]
+        marks = [(ti, False)]
         if future:
             low = min(range(ti + 1, n), key=lambda i: (self.days[i].balance, i))
             if self.days[low].balance < self.days[ti].balance and low != n - 1:
-                marks.append((low, "Low "))
-            marks.append((n - 1, ""))
+                marks.append((low, True))
+            marks.append((n - 1, False))
         labels, taken = {}, []
         dots = {i: QRectF(points[i].x() - 7, points[i].y() - 7, 14, 14) for i, _ in marks}
         fm = QFontMetrics(getFont(12, QFont.DemiBold))
-        for i, prefix in marks:
+        for i, is_low in marks:
             pt = points[i]
             approx = "≈ " if self.today is not None and self.days[i].day > self.today else ""
-            text = prefix + approx + money.fmt(self.days[i].balance)
+            text = approx + money.fmt(self.days[i].balance)
+            if is_low:
+                text = tr("Low {amount}##the lowest point of the balance's line", amount=text)
             w = fm.horizontalAdvance(text) + 8
             box = QRectF(min(max(pt.x() - w / 2, plot.left()), plot.right() - w), pt.y() - 26, w, 18)
             other = QRectF(box.left(), pt.y() + 8, w, 18)
@@ -714,7 +738,7 @@ class BalanceChart(Chart):
             p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
             p.setFont(getFont(12))
             p.setPen(color("critical"))
-            text = f"Minimum {money.fmt(self.floor)}"
+            text = tr("Minimum {amount}##at a line: the balance to stay above", amount=money.fmt(self.floor))
             w = QFontMetrics(p.font()).horizontalAdvance(text)
             # above the line at its left end; under a dot or a label there, at its right end
             # (clear of the last day's dot), in its middle, or below it
@@ -724,7 +748,7 @@ class BalanceChart(Chart):
                                                           (right, y + 2))]
             spots = spots[:1] + [b for b in spots[1:] if b.bottom() <= plot.bottom()]
             box = next((b for b in spots if not any(b.intersects(t) for t in busy)), spots[0])
-            p.drawText(QRectF(box.left(), box.top(), 300, 16), Qt.AlignLeft | Qt.AlignVCenter, text)
+            p.drawText(QRectF(box.left(), box.top(), w + 2, 16), Qt.AlignLeft | Qt.AlignVCenter, text)
             busy.append(box)
 
         if self.target is not None:       # a reference line: under the balance line, in text gray
@@ -739,8 +763,11 @@ class BalanceChart(Chart):
             p.setPen(QPen(color("tertiary"), 1))
             p.drawLine(QPointF(x, plot.top() - 4), QPointF(x, plot.bottom()))
             p.setFont(getFont(12))
-            p.drawText(QRectF(x - 40, 0, 80, 16), Qt.AlignCenter, "Today")
-            busy.append(QRectF(x - 22, 0, 44, 16))
+            text = tr("Today##the day")
+            half = max(22, QFontMetrics(p.font()).horizontalAdvance(text) / 2 + 4)
+            x = min(max(x, half), self.width() - half)            # whole, also at the edge
+            p.drawText(QRectF(x - 2 * half, 0, 4 * half, 16), Qt.AlignCenter, text)
+            busy.append(QRectF(x - half, 0, 2 * half, 16))
 
         solid = QPen(color("balance"), 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
         dashed = QPen(color("balance"), 2, Qt.CustomDashLine, Qt.RoundCap, Qt.RoundJoin)
@@ -779,12 +806,15 @@ class BalanceChart(Chart):
         p.setBrush(color("balance"))
         p.drawEllipse(pt, 5, 5)
 
+    def _target_text(self):
+        return tr("Target {amount}##the balance to reach", amount=money.fmt(self.target))
+
     def _target_label(self, p, plot, y, points, taken):
         """The target's name and amount at an end of its line (or in its middle), above it or
         below: the first of those places that is clear of the other labels and of the balance
         line."""
         p.setFont(getFont(12))
-        text = f"Target {money.fmt(self.target)}"
+        text = self._target_text()
         w = QFontMetrics(p.font()).horizontalAdvance(text) + 12
         spots = [QRectF(x, top, w, 17)
                  for x in (plot.left() + 4, plot.right() - w, plot.center().x() - w / 2)
@@ -813,12 +843,10 @@ class BalanceChart(Chart):
             self._year_labels(p, plot, x_of)
             return
         if n > 75:            # month starts
-            picks = [(i, MONTHS_SHORT[d.day.month - 1]) for i, d in enumerate(self.days)
-                     if d.day.day == 1]
+            picks = [(i, month_short(d.day.month)) for i, d in enumerate(self.days) if d.day.day == 1]
         else:
             step = max(1, round(n / 6))
-            picks = [(i, f"{MONTHS_SHORT[self.days[i].day.month - 1]} {self.days[i].day.day}")
-                     for i in range(0, n, step)]
+            picks = [(i, fmt_short(self.days[i].day)) for i in range(0, n, step)]
         fm = QFontMetrics(p.font())
         last = -1e9
         for i, text in picks:
@@ -855,7 +883,7 @@ class BalanceChart(Chart):
         if n <= 1100:
             for i, day in starts:
                 if day.month != 1 and (n <= 550 or day.month in (4, 7, 10)):
-                    put(i, MONTHS_SHORT[day.month - 1])
+                    put(i, month_short(day.month))
 
     def mouseMoveEvent(self, e):
         if self._empty():
@@ -865,13 +893,13 @@ class BalanceChart(Chart):
         i = round((x - plot.left()) / plot.width() * (len(self.days) - 1))
         d = self.days[i]
         projected = self.today is not None and d.day > self.today
-        text = tip_head(f"{WEEKDAY_SHORT[d.day.weekday()]} {fmt_date(d.day)}"
-                        + (" · projected" if projected else ""))
-        text += tip_row("balance", money.fmt(d.balance), "balance at day end")
+        text = tip_head(day_title(d.day)
+                        + (" · " + tr("projected##a balance worked out for a day ahead") if projected else ""))
+        text += tip_row("balance", money.fmt(d.balance), tr("balance at day end##after an amount"))
         if d.income:
-            text += tip_row("income", money.fmt(d.income, sign=True), "income")
+            text += tip_row("income", money.fmt(d.income, sign=True), tr("income##after an amount"))
         if d.expense:
-            text += tip_row("expense", money.MINUS + money.fmt(d.expense), "expenses")
+            text += tip_row("expense", money.MINUS + money.fmt(d.expense), tr("expenses##after an amount"))
         if self.target is not None:
-            text += f"<div>Target {html.escape(money.fmt(self.target))}</div>"
+            text += tip_line(self._target_text())
         self.set_hover(i, text, e.globalPosition().toPoint())

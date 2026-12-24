@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../app_state.dart';
 import '../dates.dart';
+import '../lang.dart' show tr;
 import '../ledger.dart';
 import '../models.dart';
 import '../money.dart' as money;
@@ -82,7 +83,7 @@ Future<void> deleteEntry(BuildContext context, int entryId) async {
   final entry = state.data.entries.firstWhere((e) => e.id == entryId);
   final undo = await state.deleteEntry(entryId);
   final name = entry.note.isNotEmpty ? entry.note : state.category(entry.categoryId).name;
-  showUndo('Deleted $name · ${money.fmt(entry.amount)}', undo);
+  showUndo('${tr('Deleted {name}##an entry or a repeating entry', {'name': name})} · ${money.fmt(entry.amount)}', undo);
 }
 
 Future<void> deleteRule(BuildContext context, int ruleId, {bool ask = false}) async {
@@ -90,13 +91,16 @@ Future<void> deleteRule(BuildContext context, int ruleId, {bool ask = false}) as
   final rule = state.rule(ruleId);
   if (rule == null) return;
   if (ask &&
-      !await confirm(context, 'Delete this repeating entry?',
-          'Every date it falls on goes, past ones too. To keep the past, use "Stop after this date" on a date '
-              'in the calendar instead.')) {
+      !await confirm(
+          context,
+          tr('Delete this repeating entry?'),
+          tr('Every date it falls on goes, past ones too. To keep the past, use “Stop after this date” on a date '
+              'in the calendar instead.##“Stop after this date” is in the menu of a date'))) {
     return;
   }
   final undo = await state.deleteRule(ruleId);
-  showUndo('Deleted ${rule.note.isNotEmpty ? rule.note : state.category(rule.categoryId).name}', undo);
+  final name = rule.note.isNotEmpty ? rule.note : state.category(rule.categoryId).name;
+  showUndo(tr('Deleted {name}##an entry or a repeating entry', {'name': name}), undo);
 }
 
 /// Everything dated [start] to [end], repeating dates included, as CSV with the desktop's
@@ -105,16 +109,20 @@ String entriesCsv(KaijiState state, DateTime start, DateTime end) {
   final now = today();
   String cell(String s) => s.contains(RegExp('[",\r\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
   final rows = [
-    ['Date', 'Type', 'Category', 'Amount', 'Note', 'Repeats', 'Planned'],
+    [
+      tr('Date'), tr('Type##of an entry: expense or income'), tr('Category'), tr('Amount'), //
+      tr('Note##what an entry was'), tr('Repeats##how often an entry comes back'),
+      tr('Planned##above a column that says yes for dates to come'),
+    ],
     for (final item in state.ledger.items(start, end))
       [
         iso(item.day),
-        item.kind == 'income' ? 'Income' : 'Expense',
+        item.kind == 'income' ? tr('Income##one entry') : tr('Expense##one entry'),
         state.category(item.categoryId).name,
         money.plain(item.signed),
         item.note,
         switch (state.rule(item.ruleId)) { final r? => describeRule(r), null => '' },
-        item.day.isAfter(now) ? 'yes' : '',
+        item.day.isAfter(now) ? tr('yes##in the column Planned') : '',
       ],
   ];
   return [for (final r in rows) '${r.map(cell).join(',')}\r\n'].join();
@@ -127,7 +135,7 @@ Future<void> shareCsv(KaijiState state, DateTime start, DateTime end, String nam
     await file.writeAsString('﻿${entriesCsv(state, start, end)}');
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'text/csv')], subject: name));
   } catch (e) {
-    showMessage("Couldn't export: $e");
+    showMessage(tr("Couldn't export: {error}##{error} is a message of the phone's", {'error': e}));
   }
 }
 
@@ -151,21 +159,26 @@ Future<void> itemMenu(BuildContext context, Item item) async {
         ListTile(title: Text(title, style: Theme.of(sheet).textTheme.titleMedium), subtitle: Text(fmtLong(item.day))),
         const Divider(height: 1),
         if (item.repeating) ...[
-          option(Icons.edit_outlined, 'Edit this date only', () => editRule(context, item.ruleId!, mode: EntryMode.date, day: item.day)),
-          option(Icons.edit_calendar_outlined, 'Edit this and later dates',
+          option(Icons.edit_outlined, tr('Edit this date only'),
+              () => editRule(context, item.ruleId!, mode: EntryMode.date, day: item.day)),
+          option(Icons.edit_calendar_outlined, tr('Edit this and later dates'),
               () => editRule(context, item.ruleId!, mode: EntryMode.later, day: item.day)),
-          option(Icons.sync, 'Edit all dates', () => editRule(context, item.ruleId!)),
-          option(Icons.remove_circle_outline, 'Skip this date', () async {
-            showUndo('Skipped ${fmtDate(item.day)}', await state.skip(item.ruleId!, item.day));
+          option(Icons.sync, tr('Edit all dates'), () => editRule(context, item.ruleId!)),
+          option(Icons.remove_circle_outline, tr('Skip this date'), () async {
+            showUndo(
+                tr('Skipped {date}##a date of a repeating entry, left out from now on', {'date': fmtDate(item.day)}),
+                await state.skip(item.ruleId!, item.day));
           }),
-          option(Icons.pause_circle_outline, 'Stop after this date', () async {
-            showUndo('The last date is now ${fmtDate(item.day)}', await state.stopAfter(item.ruleId!, item.day));
+          option(Icons.pause_circle_outline, tr('Stop after this date'), () async {
+            showUndo(tr('The last date is now {date}##of a repeating entry', {'date': fmtDate(item.day)}),
+                await state.stopAfter(item.ruleId!, item.day));
           }),
-          option(Icons.delete_outline, 'Delete all dates', () => deleteRule(context, item.ruleId!, ask: true)),
+          option(Icons.delete_outline, tr('Delete all dates'), () => deleteRule(context, item.ruleId!, ask: true)),
         ] else ...[
-          option(Icons.edit_outlined, 'Edit', () => editEntry(context, item.entryId!)),
-          option(Icons.content_copy, 'Duplicate', () => addEntry(context, from: EntryValues.of(item))),
-          option(Icons.delete_outline, 'Delete', () => deleteEntry(context, item.entryId!)),
+          option(Icons.edit_outlined, tr('Edit'), () => editEntry(context, item.entryId!)),
+          option(Icons.content_copy, tr('Duplicate##a menu entry, a verb'),
+              () => addEntry(context, from: EntryValues.of(item))),
+          option(Icons.delete_outline, tr('Delete'), () => deleteEntry(context, item.entryId!)),
         ],
       ]),
     ),

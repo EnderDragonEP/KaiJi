@@ -1,11 +1,14 @@
 """Amounts are integer cents, so totals are exact. Formatting follows the currency settings
-(symbol and decimals, kept with the data); parsing takes simple arithmetic, so "120+35",
-"1.5k" or "3萬" can be typed straight into an amount box."""
+(symbol and decimals, kept with the data) and the app's language (1,234.56 or 1.234,56: lang.py);
+parsing takes simple arithmetic, so "120+35", "1.5k" or "3萬" can be typed straight into an
+amount box."""
 import ast
 import decimal
 import operator
 import re
 import unicodedata
+
+from . import lang
 
 MINUS = "−"                  # typographic minus for the UI; CSV export uses "-"
 LIMIT = 10 ** 12                  # largest amount in cents (fits SQLite's 64-bit integers)
@@ -45,33 +48,44 @@ def _rounded(cents, places):
     return (decimal.Decimal(cents) / 100).quantize(step, decimal.ROUND_HALF_UP)
 
 
+def _with_symbol(digits):
+    """NT$1,234, or 1.234 NT$ in a language that puts the symbol after the amount."""
+    n = lang.numbers()
+    return digits + n.gap + _symbol if n.after else _symbol + n.gap + digits
+
+
 def fmt(cents, sign=False, symbol=True):
     """NT$1,234 or −NT$1,234; with sign=True also +NT$1,234."""
     value = _rounded(cents, _decimals)
-    text = (_symbol if symbol else "") + f"{abs(value):,.{_decimals}f}"
+    text = lang.localize(f"{abs(value):,.{_decimals}f}")
+    if symbol:
+        text = _with_symbol(text)
     if value < 0:
         return MINUS + text
     return "+" + text if sign and value > 0 else text
 
 
 def compact(cents, sign=False, symbol=False):
-    """Three significant digits from 1,000 up (12.3K, 1.25M) for chart axes and tight spots."""
+    """Three significant digits from 1,000 up (12.3K, 1.25M; from 10,000 up where they're counted
+    in 萬) for chart axes and tight spots."""
     value = abs(cents) / 100
-    body = None
-    for limit, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+    body, unit = None, ""
+    for limit, unit in lang.numbers().units:
         if value >= limit * 0.9995:            # 999,950 reads 1M, not 1000K
             v = value / limit
             places = 0 if v >= 99.95 else 1 if v >= 9.995 else 2
-            body = f"{v:.{places}f}"
+            body = f"{v:,.{places}f}"
             if "." in body:
                 body = body.rstrip("0").rstrip(".")
-            body += suffix
             break
     if body is None:
+        unit = ""
         whole = _decimals == 0 or value >= 100 or value == int(value)
-        body = f"{value:.0f}" if whole else f"{value:.2f}"
+        body = f"{value:,.0f}" if whole else f"{value:.2f}"
     nonzero = body not in ("0", "0.00")
-    text = (_symbol if symbol else "") + body
+    text = lang.localize(body) + unit
+    if symbol:
+        text = _with_symbol(text)
     if cents < 0 and nonzero:
         return MINUS + text
     return "+" + text if sign and cents > 0 and nonzero else text
@@ -81,7 +95,7 @@ def edit_text(cents):
     """Text for an amount box: separators but no symbol, and no rounding away of cents."""
     places = 2 if _decimals == 2 or cents % 100 else 0
     value = _rounded(cents, places)
-    return ("-" if value < 0 else "") + f"{abs(value):,.{places}f}"
+    return ("-" if value < 0 else "") + lang.localize(f"{abs(value):,.{places}f}")
 
 
 def plain(cents):
@@ -91,8 +105,9 @@ def plain(cents):
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
         ast.Div: operator.truediv}
-_UNITS = {"k": "*1000", "千": "*1000", "萬": "*10000", "万": "*10000"}
-_NOISE = re.compile(r"(?:NT|HK|MOP|S|A|C)?\$|NTD|TWD|RM|[¥€£₩฿₹元圓塊,\s]", re.IGNORECASE)
+_UNITS = {"k": "*1000", "千": "*1000", "천": "*1000", "萬": "*10000", "万": "*10000", "만": "*10000",
+          "億": "*100000000", "亿": "*100000000", "억": "*100000000"}
+_NOISE = re.compile(r"(?:NT|HK|MOP|S|A|C)?\$|NTD|TWD|RM|[¥€£₩฿₹元圓塊円원'’\s]", re.IGNORECASE)
 
 
 def _evaluate(node):
@@ -111,16 +126,29 @@ def _evaluate(node):
     raise ValueError("not an amount")
 
 
+def _point(m):
+    """A number typed in a language with a decimal comma, as Python writes it: "1.234,50" and
+    "1234,50" are 1234.50 and "1.234" is 1234. "12.50" is still 12.50 (the point of a number pad,
+    or a habit), as nobody groups two digits, and so is "1,234.50" still 1234.50."""
+    s = m.group()
+    if re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+(,\d*)?", s):
+        return s.replace(".", "").replace(",", ".")
+    if re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+\.\d*|[1-9]\d{0,2}(,\d{3}){2,}", s):
+        return s.replace(",", "")
+    return s.replace(",", ".")               # what still isn't a number won't be taken for one
+
+
 def normalize(text):
     """The typed text without full-width characters, currency symbols and separators, with
-    k / 千 / 萬 spelled out as multiplications."""
+    k / 千 / 萬 spelled out as multiplications and a point before the decimals."""
     s = unicodedata.normalize("NFKC", text).strip()
     if _symbol:
         s = s.replace(_symbol, "")
     s = _NOISE.sub("", s)
+    s = s.replace(",", "") if lang.numbers().point == "." else re.sub(r"[\d.,]+", _point, s)
     s = s.replace("×", "*").replace("÷", "/").replace(MINUS, "-").replace("x", "*").replace("X", "*")
     # only a trailing unit: "2千5" (2,500 in speech) stays invalid rather than becoming 20,005
-    return re.sub(r"(?<=[\d.)])([kK千萬万])(?![\d.])", lambda m: _UNITS[m.group(1).lower()], s)
+    return re.sub(r"(?<=[\d.)])([kK千천萬万만億亿억])(?![\d.])", lambda m: _UNITS[m.group(1).lower()], s)
 
 
 def is_expression(text):

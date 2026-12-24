@@ -3,7 +3,7 @@ charts, plus the few pieces the library doesn't have - a page with a fixed title
 an amount box that does arithmetic and a category icon in a tinted circle."""
 import winreg
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QLocale, QRectF, Qt, QTranslator, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 import qfluentwidgets
@@ -12,13 +12,36 @@ from qfluentwidgets import (
     SimpleCardWidget, SubtitleLabel, SystemThemeListener, Theme, ThemeColor, TitleLabel,
     isDarkTheme, qconfig, setTheme, setThemeColor,
 )
+from qfluentwidgets.components.date_time.calendar_view import DayCalendarView
 from qframelesswindow.utils import getSystemAccentColor
+import shiboken6
 
-from . import money
+from . import lang, money
+from .lang import mark, tr
+from .ledger import MONTHS_SHORT, fmt_month
 
 THEMES = {"system": Theme.AUTO, "light": Theme.LIGHT, "dark": Theme.DARK}
-# Microsoft JhengHei for Traditional Chinese text (the library defaults to YaHei)
+# Segoe UI has no Chinese, Japanese or Korean characters: they come from the first of the others
+# that has them. The same character is drawn differently in each of these languages, so its own
+# font comes first; Microsoft JhengHei's traditional ones do for the rest (the library has YaHei).
 FONTS = ["Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "Microsoft YaHei"]
+OWN_FONTS = {"zh-CN": ["Microsoft YaHei UI", "Microsoft YaHei"], "ja": ["Yu Gothic UI", "Meiryo UI"],
+             "ko": ["Malgun Gothic"]}
+
+# What the widget library says on its own: {its text: ours}
+LIBRARY_TEXTS = {
+    "OK": mark("OK"), "Cancel": mark("Cancel"), "Pick a date": mark("Pick a date"),
+    "Off": mark("Off##switch"), "On": mark("On##switch"),
+    "Cut": mark("Cut"), "Copy": mark("Copy"), "Paste": mark("Paste"), "Select all": mark("Select all"),
+    "Edit Color": mark("Edit color"), "Red": mark("Red"), "Green": mark("Green"),
+    "Blue": mark("Blue"), "Opacity": mark("Opacity"),
+    "Open Navigation": mark("Open navigation"), "Close Navigation": mark("Close navigation"),
+    "Back": mark("Back"),
+    "Mo": mark("Mo##date picker"), "Tu": mark("Tu##date picker"), "We": mark("We##date picker"),
+    "Th": mark("Th##date picker"), "Fr": mark("Fr##date picker"), "Sa": mark("Sa##date picker"),
+    "Su": mark("Su##date picker"),
+    **{text.partition("##")[0]: text for text in MONTHS_SHORT},
+}
 
 # WinUI 3 colors for what QFluentWidgets doesn't paint itself (calendar tiles, charts). Income,
 # expense and balance are data-viz categorical slots 1-3 (blue, orange, aqua), stepped per mode;
@@ -63,13 +86,46 @@ def windows_accent():
         return accent if accent.isValid() else QColor("#0078D4")
 
 
-_listener = None
+class LibraryTexts(QTranslator):
+    """Puts the widget library's own texts (OK, a date picker's weekdays) in the app's language."""
+
+    def translate(self, context, text, disambiguation=None, n=-1):
+        ours = LIBRARY_TEXTS.get(text)
+        return tr(ours) if ours and lang.code() != "en" else None      # None: the text as it is
+
+    def isEmpty(self):
+        return False
+
+
+def _name_month(view):
+    """A date picker's title, "2026年10月": the library puts the month before the year."""
+    date = view.currentPageDate()
+    view.setTitle(fmt_month(date.year(), date.month()))
+
+
+DayCalendarView._updateTitle = _name_month
+
+
+_listener = _library_texts = None
+
+
+def apply_language():
+    """The fonts, the library's texts and the numbers in its boxes for the app's language."""
+    global _library_texts
+    own = OWN_FONTS.get(lang.code(), [])
+    fonts = FONTS[:1] + own + [f for f in FONTS[1:] if f not in own]
+    qconfig.set(qconfig.fontFamilies, fonts, save=False)
+    QLocale.setDefault(QLocale(lang.code().replace("-", "_")))
+    if _library_texts is None:
+        _library_texts = LibraryTexts()
+        QCoreApplication.installTranslator(_library_texts)
 
 
 def setup(qapp, settings):
-    """Theme, accent and fonts before the first window; then follow Windows light/dark mode."""
+    """Language, theme, accent and fonts before the first window; then follow Windows light/dark
+    mode."""
     global _listener
-    qconfig.set(qconfig.fontFamilies, FONTS, save=False)
+    apply_language()
     apply_theme(settings.theme)
     apply_accent(settings.accent_color)
     _listener = SystemThemeListener(qapp)
@@ -94,12 +150,13 @@ def apply_accent(hex_value):
 
 
 def on_theme_change(callback, accent=True):
-    """callback() after every light/dark change, and accent color change unless accent=False.
-    Widgets that come and go (list rows) pass accent=False: the lambda for the accent signal
-    would outlive them."""
+    """callback(), a widget's method, after every light/dark change, and accent color change
+    unless accent=False. Widgets that come and go (list rows) pass accent=False: what is connected
+    to the accent signal outlives them, though it does nothing once they're gone."""
     qconfig.themeChangedFinished.connect(callback)
     if accent:
-        qconfig.themeColorChanged.connect(lambda *_: callback())
+        widget = callback.__self__
+        qconfig.themeColorChanged.connect(lambda *_: shiboken6.isValid(widget) and callback())
 
 
 def secondary(label):
@@ -194,6 +251,7 @@ class StatCard(SimpleCardWidget):
         self.note.setWordWrap(True)
         col.addWidget(self.value)
         col.addWidget(self.note)
+        col.addStretch(1)             # beside a card whose note takes two lines, the figures stay in line
 
     def set(self, value, note="", severity=None):
         self.value.setText(value)

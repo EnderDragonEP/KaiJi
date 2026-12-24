@@ -10,6 +10,7 @@ library;
 import 'dart:math' as math;
 
 import 'dates.dart';
+import 'lang.dart';
 import 'ledger.dart';
 import 'models.dart';
 
@@ -172,16 +173,20 @@ List<(DateTime, int)> purchase(DateTime first, int down, int payment, int months
 
 /// How long it is from a to b: "12 days", "9 months and 4 days", "2 years and 3 months" (from a
 /// year on, the days are left out).
-String spanText(DateTime a, DateTime b) {
-  String count(int n, String unit) => '$n $unit${n == 1 ? '' : 's'}';
-  final (months, days) = monthsBetween(a, b);
-  final List<String> parts;
-  if (months >= 12) {
-    parts = [count(months ~/ 12, 'year'), if (months % 12 != 0) count(months % 12, 'month')];
-  } else if (months != 0) {
-    parts = [count(months, 'month'), if (days != 0) count(days, 'day')];
-  } else {
-    parts = [count(days, 'day')];
-  }
-  return parts.join(' and ');
+/// [afterIn]: as it is said after "in" ("in 9 months and 4 days"), which changes the words in
+/// German.
+String spanText(DateTime a, DateTime b, {bool afterIn = false}) {
+  String years(int n) =>
+      afterIn ? trn(n, '{n} year##after in', '{n} years##after in') : trn(n, '{n} year', '{n} years');
+  String months(int n) =>
+      afterIn ? trn(n, '{n} month##after in', '{n} months##after in') : trn(n, '{n} month', '{n} months');
+  String days(int n) =>
+      afterIn ? trn(n, '{n} day##after in', '{n} days##after in') : trn(n, '{n} day', '{n} days');
+  final (m, d) = monthsBetween(a, b);
+  final parts = m >= 12
+      ? [years(m ~/ 12), if (m % 12 != 0) months(m % 12)]
+      : m != 0
+          ? [months(m), if (d != 0) days(d)]
+          : [days(d)];
+  return parts.length > 1 ? tr('{a} and {b}##a length of time', {'a': parts[0], 'b': parts[1]}) : parts[0];
 }

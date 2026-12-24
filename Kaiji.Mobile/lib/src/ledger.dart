@@ -12,14 +12,9 @@
 library;
 
 import 'dates.dart';
+import 'lang.dart';
 import 'models.dart';
 
-const freqUnits = {
-  'day': ('day', 'days'),
-  'week': ('week', 'weeks'),
-  'month': ('month', 'months'),
-  'year': ('year', 'years'),
-};
 const perMonthFactor = {'day': 365.25 / 12, 'week': 365.25 / 12 / 7, 'month': 1.0, 'year': 1 / 12};
 
 /// (true, days) between the dates of daily and weekly rules, (false, months) for the rest.
@@ -100,26 +95,22 @@ DateTime? nextDate(Rule rule, DateTime day) {
 
 /// "Every month on the 5th", "Every 2 weeks on Friday", "Every year on Oct 12".
 String describeRule(Rule rule) {
-  final unit = freqUnits[rule.freq]!;
-  final head = rule.every <= 1 ? 'Every ${unit.$1}' : 'Every ${rule.every} ${unit.$2}';
-  final s = rule.start;
-  switch (rule.freq) {
-    case 'week':
-      return '$head on ${weekdays[s.weekday - 1]}';
-    case 'month':
-      return '$head on the ${ordinal(s.day)}';
-    case 'year':
-      return '$head on ${fmtShort(s)}';
-  }
-  return head;
+  final n = rule.every < 1 ? 1 : rule.every, s = rule.start;
+  return switch (rule.freq) {
+    'week' =>
+      trn(n, 'Every week on {weekday}', 'Every {n} weeks on {weekday}', {'weekday': weekdayName(s)}),
+    'month' => trn(n, 'Every month on the {day}', 'Every {n} months on the {day}', {'day': ordinal(s.day)}),
+    'year' => trn(n, 'Every year on {date}', 'Every {n} years on {date}', {'date': fmtShort(s)}),
+    _ => trn(n, 'Every day', 'Every {n} days'),
+  };
 }
 
 /// "No end date", "2027/09/05", or "After 12 times · 2027/09/05".
 String describeEnd(Rule rule) {
   final last = lastDate(rule);
-  if (last == null) return 'No end date';
+  if (last == null) return tr('No end date');
   if (rule.times != null && last == nthDate(rule, rule.times! - 1)) {
-    return 'After ${rule.times} ${rule.times == 1 ? 'time' : 'times'} · ${fmtDate(last)}';
+    return '${trn(rule.times!, 'After {n} time', 'After {n} times')} · ${fmtDate(last)}';
   }
   return fmtDate(last);
 }

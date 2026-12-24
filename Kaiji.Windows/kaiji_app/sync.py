@@ -14,6 +14,8 @@ import threading
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from . import credentials
+from .lang import mark, tr, trn
+from .ledger import fmt_date
 
 SCHEMA_VERSION = 1
 LOCK = 0x6B61696A69                    # "kaiji": writers take turns, so versions commit in order
@@ -63,11 +65,22 @@ UPSERT = {table: _upsert(table) for table in COLUMNS}
 class SyncError(Exception):
     """Why a round didn't happen. kind: "offline" (the server can't be reached: try again
     later), "denied" (the sign-in, the database or its rights need fixing), "newer" (a newer
-    Kaiji set up the server) or "failed"."""
+    Kaiji set up the server) or "failed" (what went wrong as it was reported, in its own words).
+    The other messages are texts for tr(), which are put in the app's language when they're shown:
+    it can change while sync is stopped."""
 
-    def __init__(self, kind, message, detail=""):
+    def __init__(self, kind, message, detail="", **values):
         super().__init__(message)
-        self.kind, self.detail = kind, detail
+        self.kind, self.detail, self.values = kind, detail, values
+
+    def __str__(self):
+        message = super().__str__()
+        return message if self.kind == "failed" else tr(message, **self.values)
+
+
+def _sentence(text):
+    """With a full stop: what the server says in its own words may have none, and more follows it."""
+    return text if text.endswith((".", "!", "?", "。")) else text + "."
 
 
 def _error(e, host):
@@ -78,19 +91,20 @@ def _error(e, host):
     state = getattr(e, "sqlstate", None) or ""
     low = text.lower()
     if "pg_hba.conf" in low:
-        return SyncError("denied", "The server doesn't let this device in: it needs a line for "
-                         "it in pg_hba.conf (see the README).", first)
+        return SyncError("denied", mark("The server doesn't let this device in: it needs a line for "
+                                        "it in pg_hba.conf (see the README)."), first)
     if state.startswith("28") or "authentication failed" in low:
-        return SyncError("denied", "The server didn't accept the user name and password.", first)
+        return SyncError("denied", mark("The server didn't accept the user name and password."), first)
     if state == "3D000" or ("database" in low and "does not exist" in low):
-        return SyncError("denied", "That database isn't on the server.", first)
+        return SyncError("denied", mark("That database isn't on the server."), first)
     if state == "42501" or "permission denied" in low:
-        return SyncError("denied", "This user can't make KaiJi's tables in that database.", first)
+        return SyncError("denied", mark("This user can't make KaiJi's tables in that database."), first)
     if "ssl" in low and "not support" in low:
-        return SyncError("denied", "The server doesn't take encrypted connections: turn off "
-                         "“Encrypted connection”, or set up TLS on the server.", first)
+        return SyncError("denied", mark("The server doesn't take encrypted connections: turn off "
+                                        "“Encrypted connection”, or set up TLS on the server."
+                                        "##the box to turn off says “Encrypted connection (TLS)”"), first)
     if isinstance(e, psycopg.OperationalError):
-        return SyncError("offline", f"Can't reach {host}.", first)
+        return SyncError("offline", mark("Can't reach {host}."), first, host=host)
     return SyncError("failed", first, text)
 
 
@@ -141,7 +155,8 @@ class Remote:
                     c.execute(statement)
             version = c.execute("SELECT value FROM kaiji.info WHERE key = 'schema_version'")
             if int(version.fetchone()[0]) > SCHEMA_VERSION:
-                raise SyncError("newer", "A newer KaiJi set up the server: update this one to sync.")
+                raise SyncError("newer", mark("A newer KaiJi set up the server: update this one to "
+                                              "sync."))
             found = c.execute("SELECT " + " OR ".join(
                 f"EXISTS (SELECT 1 FROM kaiji.{t} WHERE NOT deleted)" for t in COLUMNS))
             return not found.fetchone()[0]
@@ -526,13 +541,13 @@ class Syncer(QObject):
             if result.kind == "offline":
                 self.state = "offline"
                 if manual:
-                    self.report = ("warning", "Couldn't sync", str(result))
+                    self.report = ("warning", tr("Couldn't sync"), str(result))
             else:
                 # no point trying every minute until the settings or the server change
                 self.state = "stopped"
                 self.timer.stop()
                 if before != "stopped" or manual:
-                    self.report = ("error", "Sync stopped", str(result))
+                    self.report = ("error", tr("Sync stopped"), str(result))
         else:
             self._prepared = self._prepared or prepared
             if self.state == "stopped":
@@ -541,7 +556,7 @@ class Syncer(QObject):
             if finish(self.app.store.db, todo, *result):
                 self.app.remote_changed()
             if manual:
-                self.report = ("success", "Synced", self.app.settings.sync_host)
+                self.report = ("success", tr("Synced"), self.app.settings.sync_host)
         self.changed.emit()
         if self._again:
             self.sync()
@@ -571,16 +586,23 @@ class Syncer(QObject):
         host = self.app.settings.sync_host
         db = self.app.store.db
         if self.state == "off":
-            return "Off: your data is only on this PC"
+            return tr("Off: your data is only on this PC")
         if self.state == "stopped":
-            return f"Stopped: {self.error} Fix it with Change…, or try Sync now."
+            return tr("Stopped: {error} Fix it with Change…, or try Sync now.##{error} is a sentence of "
+                      "its own; “Change…” and “Sync now” are the buttons beside this",
+                      error=_sentence(str(self.error)))
         if self.state == "offline":
             n = waiting(db)
-            return (f"Can't reach {host} right now, trying again every minute."
-                    + (f" {n} {'change waits' if n == 1 else 'changes wait'} to go up." if n else ""))
+            if n:
+                return trn(n, "Can't reach {host} right now, trying again every minute. {n} change waits "
+                              "to go up.",
+                           "Can't reach {host} right now, trying again every minute. {n} changes wait "
+                           "to go up.", host=host)
+            return tr("Can't reach {host} right now, trying again every minute.", host=host)
         last = last_sync(db)
         if last is None:
-            return f"Connecting to {host}…"
-        when = (f"at {last:%H:%M}" if last.date() == dt.date.today()
-                else f"on {last:%Y/%m/%d} at {last:%H:%M}")
-        return f"Synced with {host} {when}"
+            return tr("Connecting to {host}…", host=host)
+        time = f"{last:%H:%M}"
+        if last.date() == dt.date.today():
+            return tr("Synced with {host} at {time}", host=host, time=time)
+        return tr("Synced with {host} on {date} at {time}", host=host, date=fmt_date(last), time=time)

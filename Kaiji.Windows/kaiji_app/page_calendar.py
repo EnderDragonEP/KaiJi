@@ -14,7 +14,8 @@ from qfluentwidgets import (
 from . import fluent, money
 from .entry_list import EntryList
 from .fluent import Page, badge, color, secondary, tone
-from .ledger import MONTHS, WEEKDAY_SHORT, add_months, fmt_long, month_bounds
+from .lang import tr
+from .ledger import DAY, add_months, fmt_long, fmt_month, month_bounds, weekday_short
 
 
 class MonthGrid(QWidget):
@@ -84,9 +85,8 @@ class MonthGrid(QWidget):
         p.setFont(getFont(12))
         p.setPen(color("secondary"))
         for c in range(7):
-            name = WEEKDAY_SHORT[(c + self.week_start) % 7]
             p.drawText(QRectF(c * (w + self.GAP) + 8, 0, w - 8, self.HEADER),
-                       Qt.AlignLeft | Qt.AlignVCenter, name)
+                       Qt.AlignLeft | Qt.AlignVCenter, weekday_short(self.first_day() + c * DAY))
         for i in range(self.rows() * 7):
             self._paint_day(p, i)
 
@@ -217,24 +217,28 @@ def summary_cell(caption):
 
 class CalendarPage(Page):
     def __init__(self, app, window):
-        super().__init__("calendar", "Calendar")
+        super().__init__("calendar", tr("Calendar##page"))
         self.app, self.window = app, window
         self.days = {}
 
         bar = QHBoxLayout()
         bar.setSpacing(8)
-        for icon, tip, months in ((FIF.LEFT_ARROW, "Previous month (Page Up)", -1),
-                                  (FIF.RIGHT_ARROW, "Next month (Page Down)", 1)):
+        for icon, tip, months in (
+                (FIF.LEFT_ARROW, tr("Previous month (Page Up)##Page Up is a key on the keyboard"), -1),
+                (FIF.RIGHT_ARROW, tr("Next month (Page Down)##Page Down is a key on the keyboard"), 1)):
             b = TransparentToolButton(icon)
             b.setToolTip(tip)
             b.installEventFilter(ToolTipFilter(b))
             b.clicked.connect(lambda _=False, m=months: self._step(m))
             bar.addWidget(b)
         self.month_label = SubtitleLabel("")
-        self.month_label.setMinimumWidth(190)
-        today = PushButton("Today")
+        # as wide in every month, so that the button after it stays where it is
+        fm, year = self.month_label.fontMetrics(), dt.date.today().year
+        self.month_label.setMinimumWidth(
+            max(190, *(fm.horizontalAdvance(fmt_month(year, m)) + 4 for m in range(1, 13))))
+        today = PushButton(tr("Today##the day"))
         today.clicked.connect(lambda: self.grid.set_current(dt.date.today()))
-        add = PrimaryPushButton(FIF.ADD, "Add entry")
+        add = PrimaryPushButton(FIF.ADD, tr("Add entry"))
         add.clicked.connect(lambda: window.add_entry(self.grid.current))
         for w in (self.month_label, today):
             bar.addWidget(w)
@@ -268,19 +272,24 @@ class CalendarPage(Page):
         details.setHorizontalSpacing(16)
         details.setVerticalSpacing(6)
         self.detail = {}
-        for row, key in enumerate(["Income", "Expenses", "Balance"]):
-            name, value = secondary(BodyLabel(key)), StrongBodyLabel("")
+        # which balance it is, _show_day() says
+        for row, (key, text) in enumerate([("income", tr("Income")), ("expenses", tr("Expenses")),
+                                           ("balance", "")]):
+            name, value = secondary(BodyLabel(text)), StrongBodyLabel("")
             details.addWidget(name, row, 0)
             details.addWidget(value, row, 1)
             self.detail[key] = (name, value)
         details.setColumnStretch(1, 1)
-        self.entries = EntryList("Nothing on this day. Double-click a day in the calendar to add "
-                                 "an entry.")
+        fm = self.detail["balance"][0].fontMetrics()
+        longest = max(fm.horizontalAdvance(text) for text in (tr("Projected balance"),
+                                                              tr("Balance at day end")))
+        self.entries = EntryList(tr("Nothing on this day. Double-click a day in the calendar to add "
+                                    "an entry."))
         self.entries.clicked.connect(window.edit_item)
         self.entries.menu_requested.connect(window.item_menu)
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
-        for kind, text in (("expense", "Expense"), ("income", "Income")):
+        for kind, text in (("expense", tr("Expense##one entry")), ("income", tr("Income##one entry"))):
             b = PushButton(FIF.ADD, text)
             b.clicked.connect(lambda _=False, k=kind: window.add_entry(self.grid.current, k))
             buttons.addWidget(b)
@@ -289,7 +298,7 @@ class CalendarPage(Page):
         day_box.addLayout(self.day_badges)
         day_box.addLayout(details)
         day_box.addSpacing(4)
-        day_box.addWidget(secondary(CaptionLabel("Entries")))
+        day_box.addWidget(secondary(CaptionLabel(tr("Entries"))))
         day_box.addWidget(self.entries)
         day_box.addSpacing(4)
         day_box.addLayout(buttons)
@@ -305,9 +314,10 @@ class CalendarPage(Page):
         summary.setHorizontalSpacing(16)
         summary.setVerticalSpacing(10)
         self.summary = {}
-        for i, (key, caption) in enumerate([("Income", "Income"), ("Expenses", "Expenses"),
-                                            ("Net", "Net"), ("Left", "Left to spend"),
-                                            ("Start", "Balance at start"), ("End", "Balance at end")]):
+        for i, (key, caption) in enumerate([
+                ("income", tr("Income")), ("expenses", tr("Expenses")),
+                ("net", tr("Net##income minus expenses")), ("left", tr("Left to spend")),
+                ("start", tr("Balance at start##of the month")), ("end", tr("Balance at end##of the month"))]):
             cell, value = summary_cell(caption)
             summary.addLayout(cell, i // 2, i % 2)
             self.summary[key] = (cell.itemAt(0).widget(), value)
@@ -324,12 +334,12 @@ class CalendarPage(Page):
         side_scroll.setWidgetResizable(True)
         side_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         side_scroll.enableTransparentBackground()
-        side_scroll.setFixedWidth(340)
+        side_scroll.setFixedWidth(340 + max(0, longest - 170))       # room for an amount beside it
         body.addWidget(side_scroll)
         self.vbox.addLayout(body, 1)
 
         app.data_changed.connect(self._data_changed)
-        app.settings_applied.connect(lambda keys: self.refresh() if "week_start" in keys else None)
+        app.settings_applied.connect(self._settings_applied)
 
     def activate(self):
         self.refresh()
@@ -342,6 +352,10 @@ class CalendarPage(Page):
         if self.isVisible():
             self.refresh()
 
+    def _settings_applied(self, keys):
+        if "week_start" in keys:
+            self.refresh()
+
     def _step(self, months):
         self.grid.set_current(add_months(self.grid.current, months))
 
@@ -351,33 +365,36 @@ class CalendarPage(Page):
         self.days = app.ledger.days(start, end)
         self.grid.set_data(self.days, app.ledger.plan.min_balance, today, app.settings.week_start)
         year, month = self.grid.year, self.grid.month
-        self.month_label.setText(f"{MONTHS[month - 1]} {year}")
+        self.month_label.setText(fmt_month(year, month))
         self._show_month(app.ledger.month_plan(year, month, today))
         self._show_day()
 
     def _show_month(self, plan):
-        self.month_title.setText(f"{MONTHS[plan.start.month - 1]} {plan.start.year}")
+        self.month_title.setText(fmt_month(plan.start.year, plan.start.month))
         s = self.summary
         approx = "" if plan.status == "past" else "≈ "
-        s["Income"][1].setText(money.fmt(plan.income))
-        s["Expenses"][1].setText(money.fmt(plan.expense))
-        s["Net"][1].setText(money.fmt(plan.net, sign=True))
-        s["Start"][1].setText(money.fmt(plan.opening))
-        s["End"][1].setText(approx + money.fmt(plan.closing))
-        caption, value = s["Left"]
+        s["income"][1].setText(money.fmt(plan.income))
+        s["expenses"][1].setText(money.fmt(plan.expense))
+        s["net"][1].setText(money.fmt(plan.net, sign=True))
+        s["start"][1].setText(money.fmt(plan.opening))
+        s["end"][1].setText(approx + money.fmt(plan.closing))
+        caption, value = s["left"]
         if plan.status == "past":
-            caption.setText("Savings goal" if plan.goal else "Spent per day")
+            caption.setText(tr("Savings goal") if plan.goal else tr("Spent per day"))
             if plan.goal:
                 short = plan.goal - plan.net
-                value.setText("Met" if short <= 0 else f"Short by {money.fmt(short)}")
+                value.setText(tr("Met##the savings goal was reached") if short <= 0
+                              else tr("Short by {amount}##of the savings goal", amount=money.fmt(short)))
                 tone(value, "success" if short <= 0 else "caution")
             else:
                 value.setText(money.fmt(plan.expense // ((plan.end - plan.start).days + 1)))
                 tone(value)
         else:
-            caption.setText("Left to spend")
-            value.setText(money.fmt(plan.left) + (f" · {money.fmt(plan.per_day)}/day"
-                                                  if plan.left > 0 and plan.days_left > 1 else ""))
+            caption.setText(tr("Left to spend"))
+            left = money.fmt(plan.left)
+            value.setText(tr("{amount} · {daily}/day##left to spend in all, and for each day",
+                             amount=left, daily=money.fmt(plan.per_day))
+                          if plan.left > 0 and plan.days_left > 1 else left)
             tone(value, "critical" if plan.left < 0 else None)
 
     def _show_day(self):
@@ -391,22 +408,22 @@ class CalendarPage(Page):
                 w.hide()
                 w.deleteLater()
         if day == today:
-            self.day_badges.addWidget(badge("Today", "info"))
+            self.day_badges.addWidget(badge(tr("Today##the day"), "info"))
         elif day > today and info.items:
-            self.day_badges.addWidget(badge("Planned", "info"))
+            self.day_badges.addWidget(badge(tr("Planned"), "info"))
         if info.balance < 0:
-            self.day_badges.addWidget(badge("Overdrawn", "critical"))
+            self.day_badges.addWidget(badge(tr("Overdrawn"), "critical"))
         elif info.balance < floor:
-            self.day_badges.addWidget(badge("Below your minimum", "critical"))
+            self.day_badges.addWidget(badge(tr("Below your minimum"), "critical"))
         self.day_badges.addStretch(1)
 
-        values = {"Income": money.fmt(info.income, sign=True) if info.income else "",
-                  "Expenses": money.MINUS + money.fmt(info.expense) if info.expense else "",
-                  "Balance": ("≈ " if day > today else "") + money.fmt(info.balance)}
+        values = {"income": money.fmt(info.income, sign=True) if info.income else "",
+                  "expenses": money.MINUS + money.fmt(info.expense) if info.expense else "",
+                  "balance": ("≈ " if day > today else "") + money.fmt(info.balance)}
         for key, (name, value) in self.detail.items():
             value.setText(values[key])
             name.setVisible(bool(values[key]))
             value.setVisible(bool(values[key]))
-        self.detail["Balance"][0].setText("Projected balance" if day > today else "Balance at day end")
-        tone(self.detail["Balance"][1], "critical" if info.balance < floor else None)
+        self.detail["balance"][0].setText(tr("Projected balance") if day > today else tr("Balance at day end"))
+        tone(self.detail["balance"][1], "critical" if info.balance < floor else None)
         self.entries.set_items(self.app, info.items, today)

@@ -19,22 +19,22 @@ def title(languages=(), region=""):
 
 
 def device():
-    """(languages, region) as Windows has them for this user: the regional format, the display
-    languages, the languages added in Settings (one added for its keyboard counts: its user reads
-    it), and the country or region."""
-    languages, region = [], ""
+    """(languages, region) as Windows has them for this user: the display languages, the languages
+    added in Settings (one added for its keyboard counts: its user reads it) and the regional
+    format's, those that say most about what the user reads first; and the country or region."""
+    display, added, region_format, region = [], [], [], ""
     try:
         import ctypes
         kernel = ctypes.windll.kernel32
         text = ctypes.create_unicode_buffer(85)                 # the longest a locale's name gets
         if kernel.GetUserDefaultLocaleName(text, len(text)):
-            languages.append(text.value)
+            region_format.append(text.value)
         count, size = ctypes.c_ulong(), ctypes.c_ulong()
         ask = 8, ctypes.byref(count)                            # 8: their names, not their numbers
         if kernel.GetUserPreferredUILanguages(*ask, None, ctypes.byref(size)):
             names = ctypes.create_unicode_buffer(size.value)
             if kernel.GetUserPreferredUILanguages(*ask, names, ctypes.byref(size)):
-                languages += [name for name in names[:size.value].split("\0") if name]
+                display += [name for name in names[:size.value].split("\0") if name]
         if kernel.GetUserDefaultGeoName(text, len(text)):       # Windows 10 1709 and later
             region = text.value
     except (AttributeError, OSError):                           # not Windows, or an older one
@@ -43,7 +43,7 @@ def device():
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International\User Profile") as key:
             listed = winreg.QueryValueEx(key, "Languages")[0]
-        languages += listed if isinstance(listed, list) else [listed]
+        added += listed if isinstance(listed, list) else [listed]
     except (ImportError, OSError):
         pass
-    return languages, region
+    return display + added + region_format, region

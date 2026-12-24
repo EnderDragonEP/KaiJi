@@ -12,6 +12,8 @@ import os
 import pathlib
 import sqlite3
 
+from .lang import mark, tr
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, icon TEXT NOT NULL,
@@ -76,17 +78,29 @@ def _sync_schema():
 
 SYNC_SCHEMA = _sync_schema()
 
-DEFAULT_CATEGORIES = [
-    ("expense", "Food", "CAFE"), ("expense", "Transport", "BUS"),
-    ("expense", "Shopping", "SHOPPING_CART"), ("expense", "Housing", "HOME"),
-    ("expense", "Bills", "DOCUMENT"), ("expense", "Entertainment", "GAME"),
-    ("expense", "Health", "HEART"), ("expense", "Education", "EDUCATION"),
-    ("expense", "Travel", "AIRPLANE"), ("expense", "Social & gifts", "PEOPLE"),
-    ("expense", "Other", "TAG"),
-    ("income", "Salary", "CERTIFICATE"), ("income", "Bonus", "ASTERISK"),
-    ("income", "Investments", "MARKET"), ("income", "Side income", "DEVELOPER_TOOLS"),
-    ("income", "Gifts", "HEART"), ("income", "Refunds", "CANCEL"), ("income", "Other", "TAG"),
-]
+# In the database a built-in category has its English name in every language, so devices in
+# different languages can share it; category_name() is what a page shows.
+SALARY = mark("Salary##category")
+DEFAULT_CATEGORIES = [(kind, text.partition("##")[0], icon) for kind, text, icon in (
+    ("expense", mark("Food##category"), "CAFE"), ("expense", mark("Transport##category"), "BUS"),
+    ("expense", mark("Shopping##category"), "SHOPPING_CART"),
+    ("expense", mark("Housing##category"), "HOME"), ("expense", mark("Bills##category"), "DOCUMENT"),
+    ("expense", mark("Entertainment##category"), "GAME"), ("expense", mark("Health##category"), "HEART"),
+    ("expense", mark("Education##category"), "EDUCATION"),
+    ("expense", mark("Travel##category"), "AIRPLANE"),
+    ("expense", mark("Social & gifts##category"), "PEOPLE"), ("expense", mark("Other##category"), "TAG"),
+    ("income", SALARY, "CERTIFICATE"), ("income", mark("Bonus##category"), "ASTERISK"),
+    ("income", mark("Investments##category"), "MARKET"),
+    ("income", mark("Side income##category"), "DEVELOPER_TOOLS"),
+    ("income", mark("Gifts##category"), "HEART"), ("income", mark("Refunds##category"), "CANCEL"),
+    ("income", mark("Other##category"), "TAG"))]
+_BUILT_IN = {(kind, english) for kind, english, _ in DEFAULT_CATEGORIES}
+
+
+def category_name(kind, saved):
+    """A category's name for a page: a built-in one that wasn't renamed is in the app's language,
+    any other as it was written."""
+    return tr(f"{saved}##category") if (kind, saved) in _BUILT_IN else saved
 
 
 def _day(text):
@@ -375,9 +389,9 @@ class Store:
                 names = {r[0] for r in source.execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table'")}
             except sqlite3.DatabaseError as e:
-                raise ValueError("This file isn't a KaiJi backup.") from e
+                raise ValueError(tr("This file isn't a KaiJi backup.")) from e
             if not TABLES <= names:
-                raise ValueError("This file isn't a KaiJi backup.")
+                raise ValueError(tr("This file isn't a KaiJi backup."))
             source.backup(self.db)
         finally:
             source.close()

@@ -6,6 +6,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../lang.dart' as lang;
+
 const kaijiGreen = Color(0xFF1BAF7A);
 
 const _series = {
@@ -28,6 +30,10 @@ Color critical(BuildContext context) => Theme.of(context).colorScheme.error;
 /// Secondary and tertiary text, like the desktop's.
 Color secondaryText(BuildContext context) => Theme.of(context).colorScheme.onSurfaceVariant;
 Color tertiaryText(BuildContext context) => Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.72);
+
+/// The lines a tile's note may take: two for the English ones, which the tiles were laid out for.
+/// A translation can be longer, and mustn't lose the figure at its end.
+int get noteLines => lang.code == 'en' ? 2 : 4;
 
 const _icons = {
   'CAFE': Icons.local_cafe_outlined, 'CALORIES': Icons.local_fire_department_outlined,
@@ -76,7 +82,12 @@ class IconBubble extends StatelessWidget {
       );
 }
 
+/// Fonts for the characters Roboto doesn't have, while set: a phone has its own, but where the
+/// README's pictures are taken there are none (tools/screenshots.dart). The app never sets it.
+List<String>? fontFallback;
+
 ThemeData kaijiTheme(ColorScheme scheme) => ThemeData(
+      fontFamilyFallback: fontFallback,
       colorScheme: scheme,
       useMaterial3: true,
       visualDensity: VisualDensity.standard,

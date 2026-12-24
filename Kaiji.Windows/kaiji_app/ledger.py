@@ -13,14 +13,19 @@ import datetime as dt
 import math
 from collections import defaultdict
 
+from .lang import code, mark, tr, trn
+
 DAY = dt.timedelta(days=1)
-WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
-          "September", "October", "November", "December"]
-MONTHS_SHORT = [m[:3] for m in MONTHS]
-FREQ_UNITS = {"day": ("day", "days"), "week": ("week", "weeks"), "month": ("month", "months"),
-              "year": ("year", "years")}
+WEEKDAY = [mark("Monday"), mark("Tuesday"), mark("Wednesday"), mark("Thursday"), mark("Friday"),
+           mark("Saturday"), mark("Sunday")]
+WEEKDAY_SHORT = [mark("Mon##short"), mark("Tue##short"), mark("Wed##short"), mark("Thu##short"),
+                 mark("Fri##short"), mark("Sat##short"), mark("Sun##short")]
+MONTHS = [mark("January"), mark("February"), mark("March"), mark("April"), mark("May"), mark("June"),
+          mark("July"), mark("August"), mark("September"), mark("October"), mark("November"),
+          mark("December")]
+MONTHS_SHORT = [mark("Jan##short"), mark("Feb##short"), mark("Mar##short"), mark("Apr##short"),
+                mark("May##short"), mark("Jun##short"), mark("Jul##short"), mark("Aug##short"),
+                mark("Sep##short"), mark("Oct##short"), mark("Nov##short"), mark("Dec##short")]
 PER_MONTH = {"day": 365.25 / 12, "week": 365.25 / 12 / 7, "month": 1, "year": 1 / 12}
 
 
@@ -44,21 +49,72 @@ def day_range(start, end):
         d += DAY
 
 
+# ---- dates as the app's language writes them
+def month_name(month):
+    """October, as it stands inside a sentence."""
+    return tr(MONTHS[month - 1])
+
+
+def month_short(month):
+    return tr(MONTHS_SHORT[month - 1])
+
+
+def weekday_name(day):
+    return tr(WEEKDAY[day.weekday()])
+
+
+def weekday_short(day):
+    return tr(WEEKDAY_SHORT[day.weekday()])
+
+
+def _heading(text):
+    """With a capital first, for the languages that write months and weekdays without one."""
+    return text[:1].upper() + text[1:]
+
+
+def fmt_month(year, month):
+    """October 2026, as a heading."""
+    return _heading(tr("{month} {year}", month=month_name(month), year=year))
+
+
 def fmt_date(day):
-    return f"{day:%Y/%m/%d}"
+    """2026/10/12"""
+    return tr("{y}/{m}/{d}##date", y=day.year, m=f"{day.month:02}", d=f"{day.day:02}")
+
+
+def picker_format():
+    """The same for a date picker: yyyy/MM/dd."""
+    return tr("{y}/{m}/{d}##date", y="yyyy", m="MM", d="dd")
 
 
 def fmt_short(day):
-    return f"{MONTHS_SHORT[day.month - 1]} {day.day}"
+    """Oct 12"""
+    first = day.day == 1 and code() == "fr"          # le 1er oct., le 2 oct.
+    return tr("{month} {day}##date", month=month_short(day.month), day=ordinal(1) if first else day.day)
+
+
+def fmt_day(day):
+    """Mon, Oct 12"""
+    return tr("{weekday}, {day}##short date", weekday=weekday_short(day), day=fmt_short(day))
+
+
+def fmt_today(day, short=False):
+    """Monday · 2026/10/12, at the top of Today."""
+    return _heading(tr("{weekday} · {date}##at the top of the page Today", date=fmt_date(day),
+                       weekday=weekday_short(day) if short else weekday_name(day)))
 
 
 def fmt_long(day):
-    return f"{WEEKDAY[day.weekday()]}, {day:%Y/%m/%d}"
+    """Monday, 2026/10/12"""
+    return _heading(tr("{weekday}, {date}##long date", weekday=weekday_name(day), date=fmt_date(day)))
 
 
 def ordinal(n):
+    """5th, for a day of the month."""
     suffix = "th" if 11 <= n % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
+    if n == 1:
+        return tr("1st##day of the month")
+    return tr("{n}{th}##day of the month", n=n, th=suffix)
 
 
 def _step(rule):
@@ -140,25 +196,23 @@ def next_date(rule, today):
 
 def describe_rule(rule):
     """'Every month on the 5th', 'Every 2 weeks on Friday', 'Every year on Oct 12'."""
-    unit = FREQ_UNITS[rule.freq]
-    head = f"Every {unit[0]}" if rule.every <= 1 else f"Every {rule.every} {unit[1]}"
-    s = rule.start
+    n, s = max(1, rule.every), rule.start
     if rule.freq == "week":
-        return f"{head} on {WEEKDAY[s.weekday()]}"
+        return trn(n, "Every week on {weekday}", "Every {n} weeks on {weekday}", weekday=weekday_name(s))
     if rule.freq == "month":
-        return f"{head} on the {ordinal(s.day)}"
+        return trn(n, "Every month on the {day}", "Every {n} months on the {day}", day=ordinal(s.day))
     if rule.freq == "year":
-        return f"{head} on {fmt_short(s)}"
-    return head
+        return trn(n, "Every year on {date}", "Every {n} years on {date}", date=fmt_short(s))
+    return trn(n, "Every day", "Every {n} days")
 
 
 def describe_end(rule):
     """'No end date', '2027/09/05', or 'After 12 times · 2027/09/05'."""
     last = last_date(rule)
     if last is None:
-        return "No end date"
+        return tr("No end date")
     if rule.times and last == nth_date(rule, rule.times - 1):
-        return f"After {rule.times} {'time' if rule.times == 1 else 'times'} · {fmt_date(last)}"
+        return trn(rule.times, "After {n} time", "After {n} times") + f" · {fmt_date(last)}"
     return fmt_date(last)
 
 

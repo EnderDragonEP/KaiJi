@@ -2,21 +2,25 @@
 import datetime as dt
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel, CaptionLabel, FluentIcon as FIF, InfoBar, InfoBarIcon, InfoBarPosition,
     LargeTitleLabel, PrimaryPushButton, ProgressRing, PushButton, SimpleCardWidget, TitleLabel,
+    getFont,
 )
 
-from . import fluent, money
+from . import fluent, lang, money
 from .charts import BalanceChart
 from .entry_list import EntryList
 from .fluent import Page, StatCard, header_card, secondary, tertiary, tone
-from .ledger import DAY, MONTHS, WEEKDAY, WEEKDAY_SHORT, fmt_date, fmt_short
+from .lang import tr, trn
+from .ledger import DAY, fmt_date, fmt_day, fmt_short, fmt_today, month_name
 
 BAR_ICONS = {"info": InfoBarIcon.INFORMATION, "warning": InfoBarIcon.WARNING, "error": InfoBarIcon.ERROR}
 UPCOMING_DAYS, UPCOMING_ROWS = 30, 8
 LOOKAHEAD = 60                     # days the low-balance warning looks ahead
+BAR_ROOM = 660                     # what an info bar's texts have in the narrowest window
 FORECAST_BACK, FORECAST_AHEAD = 30, 90
 
 
@@ -49,13 +53,23 @@ class BudgetRing(QWidget):
         else:
             self.ring.setCustomBarColor("", "")          # invalid colors: back to the theme color
         self.ring.setValue(round(1000 * min(1.0, max(0.0, fraction))))
-        self.text.setText(text)
-        self.caption.setText(caption)
+        for label, words, size in ((self.text, text, 28), (self.caption, caption, 12)):
+            label.setText(words)
+            self._fit(label, size)
+
+    def _fit(self, label, size):
+        """A word that is long in another language is written smaller, not over the ring."""
+        font, room = label.font(), self.ring.width() - 40
+        font.setPixelSize(size)
+        width = QFontMetrics(font).horizontalAdvance(label.text())
+        if width > room:
+            font.setPixelSize(max(9, size * room // width))
+        label.setFont(font)
 
 
 class TodayPage(Page):
     def __init__(self, app, window):
-        super().__init__("today", "Today")
+        super().__init__("today", tr("Today##page"))
         self.app, self.window = app, window
         self.date = secondary(BodyLabel(""))
         self.vbox.addWidget(self.date)
@@ -77,11 +91,13 @@ class TodayPage(Page):
         font.setPixelSize(48)
         self.big.setFont(font)
         self.sub = secondary(BodyLabel(""))
+        for text in (self.eyebrow, self.sub):
+            text.setWordWrap(lang.code() != "en")      # a longer translation may take two lines
         self.detail = tertiary(CaptionLabel(""))
         self.detail.setWordWrap(True)
-        add_expense = PrimaryPushButton(FIF.ADD, "Add expense")
+        add_expense = PrimaryPushButton(FIF.ADD, tr("Add expense"))
         add_expense.clicked.connect(lambda: window.add_entry(dt.date.today(), "expense"))
-        add_income = PushButton(FIF.ADD, "Add income")
+        add_income = PushButton(FIF.ADD, tr("Add income"))
         add_income.clicked.connect(lambda: window.add_entry(dt.date.today(), "income"))
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
@@ -99,26 +115,27 @@ class TodayPage(Page):
         row.addLayout(info, 1)
         self.vbox.addWidget(hero)
 
-        self.balance = StatCard("Balance now")
-        self.month_end = StatCard("End of the month")
-        self.lowest = StatCard(f"Lowest in the next {LOOKAHEAD} days")
-        self.spent = StatCard("Spent today")
+        self.balance = StatCard(tr("Balance now"))
+        self.month_end = StatCard("")               # refresh() names the month
+        self.lowest = StatCard(trn(LOOKAHEAD, "Lowest in the next {n} day", "Lowest in the next {n} days"))
+        self.spent = StatCard(tr("Spent today"))
         cards = QHBoxLayout()
         cards.setSpacing(12)
         for card in (self.balance, self.month_end, self.lowest, self.spent):
             cards.addWidget(card)
         self.vbox.addLayout(cards)
 
-        self.upcoming = EntryList("Nothing planned. Add your pay, rent and bills as repeating entries "
-                                  "and they show up here before they happen.")
+        self.upcoming = EntryList(tr("Nothing planned. Add your pay, rent and bills as repeating "
+                                     "entries and they show up here before they happen."))
         self.upcoming.clicked.connect(window.edit_item)
         self.upcoming.menu_requested.connect(window.item_menu)
         self.more = tertiary(CaptionLabel(""))
-        upcoming, box = header_card(f"Coming up · next {UPCOMING_DAYS} days", self.upcoming, self.more)
+        upcoming, box = header_card(trn(UPCOMING_DAYS, "Coming up · next {n} day", "Coming up · next {n} days"),
+                                    self.upcoming, self.more)
         box.addStretch(1)
         self.forecast = BalanceChart(height=300)
-        forecast, box = header_card(f"Balance · last {FORECAST_BACK} days and next {FORECAST_AHEAD}",
-                                    self.forecast)
+        forecast, box = header_card(tr("Balance · last {back} days and next {ahead}", back=FORECAST_BACK,
+                                       ahead=FORECAST_AHEAD), self.forecast)
         box.addStretch(1)
         bottom = QHBoxLayout()
         bottom.setSpacing(12)
@@ -144,8 +161,14 @@ class TodayPage(Page):
             self.bar = None
         if severity is None:
             return
-        self.bar = InfoBar(BAR_ICONS[severity], title, content, Qt.Horizontal, isClosable=False,
-                           duration=-1, position=InfoBarPosition.NONE, parent=self.view)
+        # English is beside its title; a longer translation goes below it, or the page gets wider
+        fm = QFontMetrics(getFont(14, QFont.DemiBold))
+        wide = sum(fm.horizontalAdvance(text) for text in (title, content, action or "")) > BAR_ROOM
+        below = wide and lang.code() != "en"
+        self.bar = InfoBar(BAR_ICONS[severity], title, content, Qt.Vertical if below else Qt.Horizontal,
+                           isClosable=False, duration=-1, position=InfoBarPosition.NONE, parent=self.view)
+        if below:                        # the texts next to the icon, not in the middle of the bar
+            self.bar.hBoxLayout.setStretchFactor(self.bar.textLayout, 1)
         if action:
             button = PushButton(action)
             button.clicked.connect(on_action)
@@ -160,26 +183,31 @@ class TodayPage(Page):
         settings_plan = ledger.plan
         floor = settings_plan.min_balance
         plan = ledger.month_plan(today.year, today.month, today)
-        month = MONTHS[today.month - 1]
-        self.date.setText(f"{WEEKDAY[today.weekday()]} · {fmt_date(today)}")
+        month = month_name(today.month)
+        self.date.setText(fmt_today(today))
         now = ledger.days(today, today)[today]
         low_day, low = ledger.lowest(today + DAY, today + dt.timedelta(days=LOOKAHEAD))
 
         # the bar: setup first, then a warning about the balance ahead, then missing income
-        below = "your minimum of " + money.fmt(floor) if floor else "zero"
+        minimum = money.fmt(floor)
         if settings_plan.start_date is None:
-            self._show_bar("info", "Add your current balance",
-                           "KaiJi works out every day's balance from it, so the calendar can show "
-                           "what you'll have on any day.", "Set up", self.window.welcome)
+            self._show_bar("info", tr("Add your current balance"),
+                           tr("KaiJi works out every day's balance from it, so the calendar can show "
+                              "what you'll have on any day."), tr("Set up##button"), self.window.welcome)
         elif min(low, now.balance) < floor:
-            day, value = (low_day, low) if low < now.balance else (today, now.balance)
-            self._show_bar("warning", f"Your balance drops to {money.fmt(value)} on {fmt_short(day)}",
-                           f"That's below {below}.", "Show in calendar",
-                           lambda: self.window.show_day(day))
+            day = low_day if low < now.balance else today
+            self._show_bar("warning", tr("Your balance drops to {amount} on {date}",
+                                         amount=money.fmt(low), date=fmt_short(day)) if day != today
+                           else tr("Your balance is {amount}##now, and it is too low", amount=money.fmt(now.balance)),
+                           tr("That's below your minimum of {amount}.", amount=minimum) if floor
+                           else tr("That's below zero."),
+                           tr("Show in calendar"), lambda: self.window.show_day(day))
         elif plan.basis == "income" and plan.income == 0:
-            self._show_bar("info", f"No income in {month} yet",
-                           "Left to spend comes from this month's income. Add your pay as a "
-                           "repeating entry, or plan by your balance in Settings.", "Add income",
+            self._show_bar("info", tr("No income in {month} yet", month=month),
+                           tr("Left to spend comes from this month's income. Add your pay as a "
+                              "repeating entry, or plan by your balance in Settings."
+                              "##“Left to spend” as on this page, “Settings” as the page is called"),
+                           tr("Add income"),
                            lambda: self.window.add_entry(today, "income"))
         else:
             self._show_bar()
@@ -189,42 +217,68 @@ class TodayPage(Page):
         used = plan.expense / (plan.expense + max(left, 0)) if plan.expense + max(left, 0) else 0
         severity = "critical" if left < 0 else "caution" if used >= 0.9 else None
         self.ring.set_state(1.0 if left < 0 else used, severity,
-                            f"{min(used, 1):.0%}" if left >= 0 else "Over",
-                            "used" if left >= 0 else "budget")
+                            lang.percent(min(used, 1)) if left >= 0
+                            else tr("Over##in the ring, when more was spent than planned"),
+                            tr("used##in the ring, under a percentage: 83% used") if left >= 0
+                            else tr("budget##in the ring, under the word Over: over budget"))
         tone(self.big)
         if not plan.income and not plan.expense and left == 0:
-            self.eyebrow.setText(f"Left to spend in {month}")
+            self.eyebrow.setText(tr("Left to spend in {month}", month=month))
             self.big.setText(money.fmt(0))
-            self.sub.setText("Add what comes in and goes out this month, and KaiJi works out what "
-                             "you can spend")
+            self.sub.setText(tr("Add what comes in and goes out this month, and KaiJi works out what "
+                                "you can spend"))
         elif left > 0:
-            self.eyebrow.setText(f"Left to spend in {month}")
+            self.eyebrow.setText(tr("Left to spend in {month}", month=month))
             self.big.setText(money.fmt(left))
-            self.sub.setText(f"About {money.fmt(plan.per_day)} a day for the {plan.days_left} "
-                             "days left" if plan.days_left > 1 else "Today is the last day of the month")
+            self.sub.setText(trn(plan.days_left, "About {amount} a day for the {n} day left",
+                                 "About {amount} a day for the {n} days left",
+                                 amount=money.fmt(plan.per_day)) if plan.days_left > 1
+                             else tr("Today is the last day of the month"))
         elif plan.basis == "income" and plan.budget_room <= plan.cash_room:
-            self.eyebrow.setText(f"Over budget in {month}" if left < 0
-                                 else f"Nothing left to spend in {month}")
+            self.eyebrow.setText(tr("Over budget in {month}", month=month) if left < 0
+                                 else tr("Nothing left to spend in {month}", month=month))
             self.big.setText(money.fmt(left))
             tone(self.big, "critical" if left < 0 else None)
-            goal = " and your savings goal" if plan.goal else ""
-            self.sub.setText(f"Expenses are {money.fmt(-left)} more than {month}'s income{goal} "
-                             "allow" if left < 0 else f"Expenses use up {month}'s income{goal}")
+            over = money.fmt(-left)
+            if left < 0 and plan.goal:
+                text = tr("Expenses are {amount} more than {month}'s income and your savings goal allow",
+                          amount=over, month=month)
+            elif left < 0:
+                text = tr("Expenses are {amount} more than {month}'s income allows", amount=over, month=month)
+            elif plan.goal:
+                text = tr("Expenses and your savings goal use up {month}'s income", month=month)
+            else:
+                text = tr("Expenses use up {month}'s income", month=month)
+            self.sub.setText(text)
         else:
-            self.eyebrow.setText(f"Nothing left to spend in {month}")
+            self.eyebrow.setText(tr("Nothing left to spend in {month}", month=month))
             self.big.setText(money.fmt(0))
-            self.sub.setText(f"Your balance is heading for {money.fmt(plan.lowest)} on "
-                             f"{fmt_short(plan.lowest_day)}, below {below}")
+            lowest, when = money.fmt(plan.lowest), fmt_short(plan.lowest_day)
+            self.sub.setText(tr("Your balance is heading for {amount} on {date}, below your minimum of "
+                                "{minimum}", amount=lowest, date=when, minimum=minimum) if floor
+                             else tr("Your balance is heading for {amount} on {date}, below zero",
+                                     amount=lowest, date=when))
 
-        counted = []
-        if plan.planned_expense:
-            counted.append(f"{money.fmt(plan.planned_expense)} still to pay")
-        if plan.goal and plan.basis == "income":
-            counted.append(f"{money.fmt(plan.goal)} for savings")
-        detail = f"Already counts {' and '.join(counted)}." if counted else ""
+        to_pay, goal = plan.planned_expense, plan.goal if plan.basis == "income" else 0
+        if to_pay and goal:
+            detail = tr("Already counts {amount} still to pay and {goal} for savings."
+                        "##they are taken off what is left to spend",
+                        amount=money.fmt(to_pay), goal=money.fmt(goal))
+        elif to_pay:
+            detail = tr("Already counts {amount} still to pay.##it is taken off what is left to spend",
+                        amount=money.fmt(to_pay))
+        elif goal:
+            detail = tr("Already counts {amount} for savings.##it is taken off what is left to spend",
+                        amount=money.fmt(goal))
+        else:
+            detail = ""
         if left > 0 and plan.limited_by_balance:
-            detail = (f"Kept down so your balance stays above {below} on "
-                      f"{fmt_short(plan.lowest_day)}. " + detail)
+            when = fmt_short(plan.lowest_day)
+            kept = (tr("Kept down so your balance stays above your minimum of {amount} on {date}."
+                       "##what is left to spend is kept down", amount=minimum, date=when) if floor
+                    else tr("Kept down so your balance stays above zero on {date}."
+                            "##what is left to spend is kept down", date=when))
+            detail = lang.sentences(kept, detail)
         if left > 0 and plan.limited_by_balance:
             tone(self.detail, "caution")
         else:
@@ -235,18 +289,22 @@ class TodayPage(Page):
         # cards
         start = settings_plan.start_date
         self.balance.set(money.fmt(now.balance),
-                         f"Counting from {money.fmt(settings_plan.start_balance)} on {fmt_date(start)}"
-                         if start else "No starting balance yet",
+                         tr("Counting from {amount} on {date}##the balance that was entered for that day",
+                            amount=money.fmt(settings_plan.start_balance), date=fmt_date(start))
+                         if start else tr("No starting balance yet"),
                          "critical" if now.balance < floor else None)
-        self.month_end.caption.setText(f"End of {month}")
+        self.month_end.caption.setText(tr("End of {month}", month=month))
         self.month_end.set("≈ " + money.fmt(plan.closing),
-                           f"{money.fmt(plan.closing - now.balance, sign=True)} from today")
-        self.lowest.set(money.fmt(low), f"{WEEKDAY_SHORT[low_day.weekday()]}, {fmt_short(low_day)}"
-                        + (f" · below {below}" if low < floor else ""),
-                        "critical" if low < floor else None)
+                           tr("{amount} from today##how much the balance changes by then",
+                              amount=money.fmt(plan.closing - now.balance, sign=True)))
+        note = fmt_day(low_day)
+        if low < floor:
+            note += " · " + (tr("below your minimum of {amount}", amount=minimum) if floor
+                             else tr("below zero"))
+        self.lowest.set(money.fmt(low), note, "critical" if low < floor else None)
         count = sum(1 for i in now.items if i.kind == "expense")
-        self.spent.set(money.fmt(now.expense), f"{count} {'expense' if count == 1 else 'expenses'}"
-                       if count else "Nothing spent yet")
+        self.spent.set(money.fmt(now.expense), trn(count, "{n} expense", "{n} expenses")
+                       if count else tr("Nothing spent yet"))
 
         # coming up and the forecast
         rows = ledger.upcoming(today, UPCOMING_DAYS)
@@ -254,7 +312,8 @@ class TodayPage(Page):
         self.upcoming.set_items(app, [i for i, _ in shown], today, dated=True,
                                 balances=[b for _, b in shown])
         more = len(rows) - len(shown)
-        self.more.setText(f"…and {more} more in the calendar" if more > 0 else "")
+        self.more.setText(trn(more, "…and {n} more in the calendar", "…and {n} more in the calendar")
+                          if more > 0 else "")
         self.more.setVisible(more > 0)
         days = ledger.days(today - dt.timedelta(days=FORECAST_BACK),
                            today + dt.timedelta(days=FORECAST_AHEAD))

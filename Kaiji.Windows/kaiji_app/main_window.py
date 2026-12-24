@@ -10,10 +10,11 @@ from qfluentwidgets import (
     NavigationItemPosition, PushButton, RoundMenu,
 )
 
-from . import money, updates
-from .config import APP_TITLE, APP_VERSION
+from . import lang, money, updates
+from .config import APP_VERSION
 from .dialogs import EntryDialog, WelcomeDialog, confirm
 from .icons import make_icon
+from .lang import tr
 from .ledger import date_number, fmt_date
 from .page_calendar import CalendarPage
 from .page_estimator import EstimatorPage
@@ -37,26 +38,30 @@ class MainWindow(FluentWindow):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        self.setWindowTitle(APP_TITLE)
+        self.setWindowTitle(lang.app_title())
         self.setWindowIcon(make_icon())
         self.setMicaEffectEnabled(True)            # Windows 11; a plain background elsewhere
         self.navigationInterface.setReturnButtonVisible(False)
-        self.navigationInterface.setExpandWidth(220)
 
         self.pages = {"today": TodayPage(app, self), "calendar": CalendarPage(app, self),
                       "stats": StatisticsPage(app, self), "repeating": RepeatingPage(app, self),
                       "estimator": EstimatorPage(app, self), "settings": SettingsPage(app, self)}
-        self.addSubInterface(self.pages["today"], FIF.HOME, "Today")
-        self.addSubInterface(self.pages["calendar"], FIF.CALENDAR, "Calendar")
-        self.addSubInterface(self.pages["stats"], FIF.PIE_SINGLE, "Statistics")
-        self.addSubInterface(self.pages["repeating"], FIF.SYNC, "Repeating")
-        self.addSubInterface(self.pages["estimator"], FIF.MARKET, "Estimator")
+        items = [
+            self.addSubInterface(self.pages["today"], FIF.HOME, tr("Today##page")),
+            self.addSubInterface(self.pages["calendar"], FIF.CALENDAR, tr("Calendar##page")),
+            self.addSubInterface(self.pages["stats"], FIF.PIE_SINGLE, tr("Statistics##page")),
+            self.addSubInterface(self.pages["repeating"], FIF.SYNC, tr("Repeating##page")),
+            self.addSubInterface(self.pages["estimator"], FIF.MARKET, tr("Estimator##page"))]
         # shown while sync is on; it doesn't open a page
         self.sync_item = self.navigationInterface.addItem(
-            "sync", FIF.CLOUD, "Sync now", onClick=self.sync_now, selectable=False,
+            "sync", FIF.CLOUD, tr("Sync now"), onClick=self.sync_now, selectable=False,
             position=NavigationItemPosition.BOTTOM)
-        self.addSubInterface(self.pages["settings"], FIF.SETTING, "Settings",
-                             NavigationItemPosition.BOTTOM)
+        items += [self.sync_item,
+                  self.addSubInterface(self.pages["settings"], FIF.SETTING, tr("Settings##page"),
+                                       NavigationItemPosition.BOTTOM)]
+        # beside an item's text there are 44 px for its icon and 23 px to the edge of the pane
+        longest = max(item.itemWidget.fontMetrics().horizontalAdvance(item.text()) for item in items)
+        self.navigationInterface.setExpandWidth(max(220, longest + 70))
         self.stackedWidget.currentChanged.connect(lambda _: self.current_page().activate())
         QShortcut(QKeySequence.New, self, activated=lambda: self.add_entry())
         QShortcut(QKeySequence.Refresh, self, activated=self.sync_now)          # F5
@@ -80,6 +85,35 @@ class MainWindow(FluentWindow):
         self.sync_item.setEnabled(not syncer.busy)
         self.sync_item.setToolTip(syncer.describe())
 
+    # ---- another language: a new window takes this one's place (app.set_language)
+    def leave(self):
+        """This window is about to go: keep what's half-way, and hear nothing more of syncing."""
+        self.pages["settings"].leave()
+        self.app.syncer.changed.disconnect(self._sync_changed)
+
+    def take_over(self, old):
+        """Show this window where the old one is, with the same page open."""
+        if old.navigationInterface.panel.isCollapsed():
+            panel = self.navigationInterface.panel
+            panel.collapse()
+            panel.expandAni.setCurrentTime(panel.expandAni.duration())       # at once
+        # the page beside the pane from the start: the pane asks for its width only once it's shown
+        self.navigationInterface.setFixedWidth(self.navigationInterface.panel.width())
+        key = next(k for k, page in old.pages.items() if page is old.current_page())
+        self.stackedWidget.setAnimationEnabled(False)
+        self.show_page(key)
+        self.stackedWidget.setAnimationEnabled(True)
+        if old.isMaximized():
+            # Windows itself has to know the size to go back to: Qt only tells it as the window shows
+            self.setGeometry(old.normalGeometry())
+            self.windowHandle().setGeometry(old.normalGeometry())
+            self.showMaximized()
+        else:
+            self.setGeometry(old.geometry())
+            self.show()
+        if key == "settings":
+            self.pages[key].verticalScrollBar().setValue(old.pages[key].verticalScrollBar().value())
+
     # ---- updates
     def check_updates(self, asked=False):
         """Ask GitHub for the latest release in the background. Asked (Settings → Check for
@@ -89,20 +123,25 @@ class MainWindow(FluentWindow):
                 result = updates.latest()
             except Exception as e:           # offline, GitHub down, an odd answer
                 result = e
-            self._update_found.emit(result, asked)
+            try:
+                self._update_found.emit(result, asked)
+            except RuntimeError:             # the window is gone: another language, or closing
+                pass
         threading.Thread(target=work, daemon=True).start()
 
     def _show_update(self, result, asked):
         if isinstance(result, Exception):
             if asked:
-                self.tell("warning", "Couldn't check for updates",
-                          "GitHub can't be reached right now. Try again later.")
+                self.tell("warning", tr("Couldn't check for updates"),
+                          tr("GitHub can't be reached right now. Try again later."))
         elif result and updates.newer(result[0]):
             version, page = result
-            self.notice("info", f"KaiJi {version} is out", f"Current: {APP_VERSION}", -1,
-                        "Download", lambda: QDesktopServices.openUrl(QUrl(page)))
+            self.notice("info", tr("KaiJi {version} is out", version=version),
+                        tr("Current: {version}", version=APP_VERSION), -1,
+                        tr("Download##button"), lambda: QDesktopServices.openUrl(QUrl(page)))
         elif asked:
-            self.tell("success", "KaiJi is up to date", f"Version {APP_VERSION} is the latest.")
+            self.tell("success", tr("KaiJi is up to date"),
+                      tr("Version {version} is the latest.", version=APP_VERSION))
 
     def show_page(self, key):
         page = self.pages[key]
@@ -123,7 +162,7 @@ class MainWindow(FluentWindow):
         self.current_page().activate()
 
     def tell(self, kind, title, content="", undo=None):
-        return self.notice(kind, title, content, 6000 if undo else 4000, "Undo", undo)
+        return self.notice(kind, title, content, 6000 if undo else 4000, tr("Undo"), undo)
 
     def notice(self, kind, title, content, duration, label=None, action=None):
         """An info bar at the top right, with a button if there's an action. The button goes in
@@ -206,32 +245,34 @@ class MainWindow(FluentWindow):
         if item.repeating:
             r, d = item.rule_id, item.day
             menu.addActions([
-                Action(FIF.EDIT, "Edit this date only…", triggered=lambda: self.edit_rule(r, "date", d)),
-                Action(FIF.DATE_TIME, "Edit this and later dates…",
+                Action(FIF.EDIT, tr("Edit this date only…"),
+                       triggered=lambda: self.edit_rule(r, "date", d)),
+                Action(FIF.DATE_TIME, tr("Edit this and later dates…"),
                        triggered=lambda: self.edit_rule(r, "later", d)),
-                Action(FIF.SYNC, "Edit all dates…", triggered=lambda: self.edit_rule(r)),
+                Action(FIF.SYNC, tr("Edit all dates…"), triggered=lambda: self.edit_rule(r)),
             ])
             menu.addSeparator()
             menu.addActions([
-                Action(FIF.REMOVE, "Skip this date", triggered=lambda: self.skip(r, d)),
-                Action(FIF.PAUSE, "Stop after this date", triggered=lambda: self.stop_after(r, d)),
-                Action(FIF.DELETE, "Delete all dates…", triggered=lambda: self.delete_rule(r, ask=True)),
+                Action(FIF.REMOVE, tr("Skip this date"), triggered=lambda: self.skip(r, d)),
+                Action(FIF.PAUSE, tr("Stop after this date"), triggered=lambda: self.stop_after(r, d)),
+                Action(FIF.DELETE, tr("Delete all dates…"),
+                       triggered=lambda: self.delete_rule(r, ask=True)),
             ])
         else:
             e = item.entry_id
             menu.addActions([
-                Action(FIF.EDIT, "Edit…", triggered=lambda: self.edit_entry(e)),
-                Action(FIF.COPY, "Duplicate…",
+                Action(FIF.EDIT, tr("Edit…"), triggered=lambda: self.edit_entry(e)),
+                Action(FIF.COPY, tr("Duplicate…"),
                        triggered=lambda: self.add_entry(item.day, item.kind, values=entry_values(item))),
             ])
             menu.addSeparator()
-            menu.addAction(Action(FIF.DELETE, "Delete", triggered=lambda: self.delete_entry(e)))
+            menu.addAction(Action(FIF.DELETE, tr("Delete"), triggered=lambda: self.delete_entry(e)))
         menu.exec(pos)
 
     def delete_entry(self, entry_id):
         entry = self.app.store.entry(entry_id)
         undo = self.app.delete_entry(entry_id)
-        self.tell("success", "Entry deleted",
+        self.tell("success", tr("Entry deleted"),
                   f"{entry.note or self.app.category(entry.category_id).name} · "
                   f"{money.fmt(entry.amount)} · {fmt_date(entry.day)}", undo)
 
@@ -239,18 +280,21 @@ class MainWindow(FluentWindow):
         rule = self.app.store.rule(rule_id)
         if rule is None:
             return
-        if ask and not confirm(self, "Delete this repeating entry?",
-                               "Every date it falls on goes, past ones too. To keep the past, use "
-                               "“Stop after this date” on a date in the calendar instead."):
+        if ask and not confirm(self, tr("Delete this repeating entry?"),
+                               tr("Every date it falls on goes, past ones too. To keep the past, use "
+                                  "“Stop after this date” on a date in the calendar instead."
+                                  "##“Stop after this date” is in the menu of a date")):
             return
         undo = self.app.delete_rule(rule_id)
-        self.tell("success", "Repeating entry deleted",
+        self.tell("success", tr("Repeating entry deleted"),
                   rule.note or self.app.category(rule.category_id).name, undo)
 
     def skip(self, rule_id, day):
         undo = self.app.skip(rule_id, day)
-        self.tell("success", "Date skipped", f"Nothing on {fmt_date(day)} for this one.", undo)
+        self.tell("success", tr("Date skipped"),
+                  tr("Nothing on {date} for this one.##this repeating entry", date=fmt_date(day)), undo)
 
     def stop_after(self, rule_id, day):
         undo = self.app.stop_after(rule_id, day)
-        self.tell("success", "Stopped", f"The last date is {fmt_date(day)}.", undo)
+        self.tell("success", tr("Stopped##a repeating entry, after one of its dates"),
+                  tr("The last date is {date}.", date=fmt_date(day)), undo)
