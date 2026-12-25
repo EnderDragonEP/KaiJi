@@ -3,6 +3,31 @@
 All notable changes to KaiJi are listed here, newest first. KaiJi for Android joined in 1.1.0; since then, it and KaiJi for Windows share one version number. Up to 1.1.0 the name was written Kaiji 花錢, as the entries of those versions still do.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-25
+
+### Added
+
+- **KaiJi in eight languages**, on the PC and the phone: German, Spanish, French, Traditional and Simplified Chinese, Japanese and Korean, next to English. It starts in the first of your device's languages that it has, so after the update it may come up in another language than before. **Settings → Language** picks another one, and the app changes at once, without a restart. On Android 13 and later, the system's own settings for the app can pick it too. The choice is each device's own: two devices that sync can each have theirs.
+- **Amounts and dates the way your language writes them**: `1.234,50 NT$` and `30.10.2026` in German, `20萬` along a Chinese chart. Typing follows it too. In German, Spanish or French, `12,50` is twelve and a half, and `12.50` from a number pad still works. Next to `千` and `萬`, amounts now take the Korean `천` and `만`, and `億`, `亿` or `억` for a hundred million.
+- **Built-in categories are translated** for as long as you don't rename them. Your own categories and your notes stay as you wrote them, and so does your data: devices in different languages sync as before.
+- The README in Traditional Chinese, with pictures of the app in Chinese.
+
+The translations were written by an AI, and nobody who grew up with the languages has checked them yet. If something reads oddly, please [say so](https://github.com/EnderDragonEP/KaiJi/issues).
+
+### Changed
+
+- **A new app icon**, on the PC and the phone: a calendar on KaiJi's green, with your balance as a line that runs up to today and goes on in dots for the days ahead. It stays clear in small sizes, and the one in the PC's title bar is no longer blurred. With themed icons on Android, it is drawn as an outline.
+- CSV files have their headings and words in the app's language. Their dates and numbers are the same in every language.
+- **`.\build.ps1` builds both apps.** `.\build.ps1 windows` and `.\build.ps1 android` build one of them.
+
+### Fixed
+
+- On the PC, the Repeating page's table cut off "Every month on the 5th".
+- On narrow phones, a day in the calendar with both income and spending could run over its edge.
+- When your balance is already too low today, the warning on Today says what it is. It used to say that it "drops to" that amount, on today's date.
+- The hint on changing a repeating entry from one date on said to right-click (on the phone, long-press) that date in the calendar, which does nothing. It now says to do that on the entry there.
+- Small mistakes in the English texts, such as "1 monthly payments" in the Estimator and "over 1 days" in Statistics.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added
@@ -60,6 +85,7 @@ The first version, for Windows 10 and 11.
 - **Backup and restore**, plus a copy Kaiji keeps for each of the last 10 days it was used.
 - Categories to add, rename, reorder and delete; a currency of your choice; light and dark mode; and your Windows accent color.
 
+[1.3.0]: https://github.com/EnderDragonEP/KaiJi/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/EnderDragonEP/KaiJi/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/EnderDragonEP/KaiJi/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/EnderDragonEP/KaiJi/releases/tag/v1.0.0

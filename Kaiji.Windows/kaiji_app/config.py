@@ -8,7 +8,7 @@ import os
 
 APP_NAME = "Kaiji"                    # the data folder and the taskbar button's id; the name that
                                       # is shown is lang.app_title()
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 REPO = "EnderDragonEP/KaiJi"          # on GitHub: where updates.py looks for new versions
 REPO_URL = f"https://github.com/{REPO}"
 # GPL-3.0 for the app, plus the bundled components and their licenses

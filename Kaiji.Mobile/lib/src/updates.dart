@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 /// The version this is; pubspec.yaml's `version` without the build number.
-const appVersion = '1.2.0';
+const appVersion = '1.3.0';
 const repo = 'EnderDragonEP/KaiJi';
 final releasesPage = Uri.parse('https://github.com/$repo/releases');
 final sourcePage = Uri.parse('https://github.com/$repo');
